@@ -124,6 +124,7 @@
   "setup.finish": "保存并开始使用",
   "setup.testing": "正在测试连接…",
   "setup.testBeforeSave": "完成前请先测试 LLM 连接。",
+  "setup.restartRequired": "配置已保存。请停止当前 demo 进程，然后运行 `storyloom` 使用新配置。",
   "setup.required": "请先完成首次启动向导。",
   "config.saved": "配置已保存。",
   "connection.ok": "连接成功。",

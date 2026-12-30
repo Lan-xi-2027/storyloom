@@ -19,8 +19,8 @@ export function notify(message, isError = false) {
 
 export function errorMessage(error) {
   const detail = error?.detail;
-  if (typeof detail === 'string') return detail;
   if (detail?.kind) return t(`provider.${detail.kind}`, { status: detail.status ?? '' });
+  if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return detail.map(item => `${item.loc?.join('.')}: ${item.msg}`).join('; ');
   return error?.message || t('common.error');
 }

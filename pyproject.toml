@@ -70,7 +70,7 @@ include = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q --cov=storyloom --cov-report=term --cov-fail-under=70"
 
 [tool.coverage.run]
 source = ["storyloom"]

@@ -8,7 +8,8 @@ export async function promptlabPage() {
   ]);
   app.innerHTML = `
     <div class="page-heading"><div><h1>${t('promptlab.title')}</h1><p>${t('promptlab.subtitle')}</p></div>
-      <div class="actions"><label class="button file-button">${t('promptlab.importStyle')}<input id="style-import" type="file" accept=".yaml,.yml,.json" hidden></label></div></div>
+      <div class="actions"><button id="new-style">${t('promptlab.newStyle')}</button><button id="export-style">${t('promptlab.exportStyle')}</button><label class="button file-button">${t('promptlab.importStyle')}<input id="style-import" type="file" accept=".yaml,.yml,.json" hidden></label></div></div>
+    <details id="style-editor" class="card" hidden><summary><h2>${t('promptlab.newStyle')}</h2></summary><form id="style-form"><div class="form-grid"><label><span>ID</span><input name="id" required pattern="[a-z0-9][a-z0-9-]{0,63}"></label><label><span>${t('promptlab.style')} / 中文</span><input name="name" required></label><label><span>${t('promptlab.style')} / English</span><input name="name_en" required></label></div><label><span>Description</span><textarea name="description" class="short"></textarea></label><div class="prompt-columns"><label><span>${t('promptlab.styleField')} EN</span><textarea name="style"></textarea></label><label><span>${t('promptlab.positive')} EN</span><textarea name="positive"></textarea></label><label><span>${t('promptlab.negative')} EN</span><textarea name="negative"></textarea></label></div><label><span>${t('promptlab.notes')}</span><textarea name="notes" class="short"></textarea></label><div class="actions"><button class="primary" type="submit">${t('common.save')}</button><button id="delete-style" class="danger" type="button" hidden>${t('common.delete')}</button></div></form></details>
     <section class="card prompt-controls"><label><span>${t('articles.source')}</span><textarea id="prompt-source" required></textarea></label>
       <div class="form-grid">${field('promptlab.style', `<select id="prompt-style">${styles.items.map(style => `<option value="${style.id}">${escapeHtml(style.name)} / ${escapeHtml(style.name_en)}</option>`).join('')}</select>`)}
       ${field('promptlab.scenes', '<input id="prompt-count" type="number" min="1" max="12" value="3">')}
@@ -20,6 +21,12 @@ export async function promptlabPage() {
     <details class="card"><summary><h2>${t('promptlab.history')}</h2></summary><div class="history-list">${history.items.map(run => `<button class="history-item" data-run="${run.id}"><strong>#${run.id} ${escapeHtml(run.style_name)}</strong><span>${run.scene_count} · ${escapeHtml(run.created_at)}</span></button>`).join('') || emptyState('promptlab.history')}</div></details>`;
   document.querySelector('#generate-prompts').addEventListener('click', generatePrompts);
   document.querySelector('#style-import').addEventListener('change', importStyle);
+  const styleSelect = document.querySelector('#prompt-style');
+  document.querySelector('#new-style').addEventListener('click', () => openStyleEditor());
+  styleSelect.addEventListener('dblclick', () => openStyleEditor(styles.items.find(style => style.id === styleSelect.value)));
+  document.querySelector('#export-style').addEventListener('click', () => download(`/api/promptlab/styles/${encodeURIComponent(styleSelect.value)}/export?format=yaml`));
+  document.querySelector('#style-form').addEventListener('submit', saveStyle);
+  document.querySelector('#delete-style').addEventListener('click', deleteUserStyle);
   document.querySelectorAll('.history-item').forEach(button => button.addEventListener('click', async () => {
     const run = await api(`/api/promptlab/runs/${button.dataset.run}`);
     renderRun(run);
@@ -113,4 +120,40 @@ async function importStyle(event) {
   const form = new FormData(); form.append('file', file);
   try { await api('/api/promptlab/styles/import', { method: 'POST', body: form }); promptlabPage(); }
   catch (error) { notify(error.message, true); }
+}
+
+function openStyleEditor(style = null) {
+  const editor = document.querySelector('#style-editor');
+  editor.hidden = false;
+  editor.open = true;
+  const form = document.querySelector('#style-form');
+  form.reset();
+  for (const name of ['id', 'name', 'name_en', 'description', 'style', 'positive', 'negative', 'notes']) {
+    form.elements[name].value = style?.[name] || '';
+  }
+  form.elements.id.readOnly = Boolean(style);
+  document.querySelector('#delete-style').hidden = !style;
+  editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function saveStyle(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const payload = Object.fromEntries(['id', 'name', 'name_en', 'description', 'style', 'positive', 'negative', 'notes'].map(name => [name, form.elements[name].value]));
+  try {
+    await api('/api/promptlab/styles', { method: 'POST', body: JSON.stringify(payload) });
+    notify(t('common.saved'));
+    await promptlabPage();
+    document.querySelector('#prompt-style').value = payload.id;
+  } catch (error) { notify(error.message, true); }
+}
+
+async function deleteUserStyle() {
+  const id = document.querySelector('#style-form').elements.id.value;
+  if (!id || !confirm(t('common.confirmDelete'))) return;
+  try {
+    await api(`/api/promptlab/styles/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    notify(t('common.deleted'));
+    await promptlabPage();
+  } catch (error) { notify(error.message, true); }
 }

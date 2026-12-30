@@ -1,0 +1,216 @@
+# StoryLoom
+
+**本地优先写作工作台：文章库、AI 续写/改写、正面/负面/风格三联生图提示词工坊。英文提示词为准、中文可选对照，支持自建风格模板，也可选择本地生图后端。单机、单用户、无账号、无遥测。**
+
+[English](README.md) · MIT 许可证 · Python 3.10+ · FastAPI + SQLite + 原生 HTML/CSS/JS
+
+> v0.1.0 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
+
+<!-- 发布前可替换为不含个人文章、路径或密钥的截图/GIF。 -->
+![截图占位](docs/screenshot-placeholder.svg)
+
+## 功能
+
+- 文章库：新建、搜索、阅读、编辑、章节管理；支持粘贴文本、Markdown、TXT，DOCX 为可选扩展。
+- AI 写作：通过 OpenAI 兼容或 Anthropic 接口续写/改写，SSE 流式输出，可随时中断。
+- 提示词工坊：一次生成多个镜头，严格 JSON 校验，解析失败自动修复重试一次。
+- 三联编辑：正面、负面、风格独立编辑；保留 `(tag:1.2)` 权重、标签去重，超长仅警告不截断。
+- 双语工作流：英文用于生图，中文仅供对照，可隐藏或在导出时排除。
+- 风格模板：内置五个通用风格，支持自建 YAML/JSON 模板。
+- 生图后端：仅提示词、ComfyUI、A1111 兼容服务（含 Forge、SD.Next），后台队列、失败重试、历史元数据。
+- 可移植备份：数据库、图片和脱敏配置打包为 ZIP；校验后恢复，自动保留恢复点。
+- 离线 demo：通用虚构文章与本地假提供器，无 Key、无外网请求即可体验。
+- 无 Node 构建链、无 CDN、无在线字体、无账号、无统计、无自动更新。
+
+## 30 秒快速开始
+
+### 离线体验
+
+```bash
+git clone https://github.com/YOUR_NAME/storyloom.git
+cd storyloom
+uv sync
+uv run storyloom demo
+```
+
+打开 <http://127.0.0.1:8765>。demo 的续写、提示词和带标识的 SVG 占位图都在本地生成，不请求外网。
+
+### pip
+
+```bash
+python -m venv .venv
+# Windows：.venv\Scripts\activate
+# macOS/Linux：source .venv/bin/activate
+python -m pip install -e .
+storyloom demo
+```
+
+需要 DOCX 导入时，安装 `storyloom[docx]`（源码目录使用 `.[docx]`）。
+
+### 启动脚本
+
+```text
+Windows：       scripts\start.bat demo
+macOS/Linux：   sh scripts/start.sh demo
+```
+
+脚本在没有 `.venv` 时创建环境并安装项目。Windows 脚本会打开浏览器；Unix 脚本启动后请打开输出的本地地址。
+
+### 配置真实服务
+
+不带 `demo` 运行 `storyloom`。无配置时进入首次向导，依次选择语言、LLM 后端和模型，可选配置生图；测试 LLM 成功后保存。也可以手动配置：
+
+```bash
+cp config.example.toml config.toml
+# 编辑 config.toml，填写 base_url 与 model。
+export STORYLOOM_LLM_API_KEY='你的密钥'  # Windows 请使用对应的环境变量命令。
+storyloom
+```
+
+不要把密钥值写进 `config.toml` 或 `extra_headers`。
+
+## 配置
+
+查找顺序：
+
+1. `STORYLOOM_CONFIG` 环境变量指定的文件
+2. `./config.toml`
+3. `~/.config/storyloom/config.toml`
+4. 都没有：打开 `/setup` 向导
+
+当前目录 `.env` 用于加载环境变量。真实 `config.toml`、`.env`、`data/` 均已 gitignore。密钥只通过 `api_key_env` 指定变量名。
+
+```toml
+[app]
+host = "127.0.0.1"
+port = 8765
+language = "auto" # auto | zh-CN | en-US
+data_dir = "./data"
+
+[llm]
+provider = "openai_compatible"
+preset = "custom"
+base_url = "http://127.0.0.1:1234"
+chat_path = "/v1/chat/completions"
+model = "你选择的模型" # 不强制默认模型。
+api_key_env = "STORYLOOM_LLM_API_KEY"
+
+[image]
+provider = "none" # none | comfyui | a1111
+```
+
+完整字段、注释和工作流 bindings 见 [`config.example.toml`](config.example.toml)。配置错误会指出字段、原因和脱敏后的当前值。
+
+### LLM 后端
+
+| 预设/提供方 | 常见 Base URL | 说明 |
+|---|---|---|
+| OpenAI | `https://api.openai.com` | 填写账号可用的模型。 |
+| Moonshot | `https://api.moonshot.cn` | OpenAI 兼容 chat。 |
+| DeepSeek | `https://api.deepseek.com` | OpenAI 兼容 chat。 |
+| OpenRouter | `https://openrouter.ai/api` | 可用模型因账号而异。 |
+| Ollama | `http://127.0.0.1:11434` | 使用其 OpenAI 兼容端点。 |
+| llama.cpp | `http://127.0.0.1:8080` | 使用服务提供的兼容端点。 |
+| LM Studio | `http://127.0.0.1:1234` | 使用本地服务兼容端点。 |
+| 自定义 OpenAI 兼容 | 用户指定 | 设置 base URL、chat path、可选认证头和非敏感 extra headers。 |
+| Anthropic | `https://api.anthropic.com` | Messages API 与 `x-api-key`。 |
+
+**小艺Work** 如果提供自定义 OpenAI 兼容代理，可通过自定义 `base_url` 和 `chat_path` 接入。**这只是通用兼容性示例，不是官方集成、背书、默认后端或内置组件。** 项目不附带任何个人代理地址或端口。
+
+只有明确点击测试、生成或连接时，内容才会发送到用户配置的端点；选择预设本身不会发起后台请求。
+
+### 生图后端
+
+| 后端 | 连通性 | 生成流程 |
+|---|---|---|
+| `none` | 无需外部服务 | 仅提示词，不请求生图。 |
+| ComfyUI | `GET /system_stats` | `POST /prompt`，轮询 `/history/{id}`，通过 `/view` 下载。 |
+| A1111 | `GET /sdapi/v1/options` | `POST /sdapi/v1/txt2img`，面向兼容 Forge/SD.Next。 |
+
+ComfyUI 请从自己的安装中导出 **API 格式 workflow**。项目附带的 `presets/workflows/sdxl_txt2img.json` 是通用最小模板，不包含模型。将 `YOUR_MODEL.safetensors` 改为本机已有 checkpoint，或替换完整 workflow，并设置路径和字段映射：
+
+```toml
+[image]
+provider = "comfyui"
+base_url = "http://127.0.0.1:8188"
+api_prefix = "" # 仅当服务使用该前缀时设为 "api"。
+workflow = "presets/workflows/sdxl_txt2img.json"
+bindings = { positive = "6.text", negative = "7.text", seed = "3.seed", width = "5.width", height = "5.height" }
+```
+
+provider 不写死节点号，缺节点/字段会明确报错。A1111 支持 steps、CFG、sampler、seed、宽高；预设画幅为 1024×1024、832×1216、1216×832。
+
+## 提示词工坊
+
+1. 粘贴文章、章节或片段并选择风格模板。
+2. 选择画面数量和画幅；只有配置后端后才开启直接出图。
+3. LLM 返回带原文引用、英文三联、中文对照和备注的镜头 JSON。
+4. 编辑字段后，最终正面按 `style_en + positive_en` 拼装、去重并保留权重。
+5. 分项复制，或整批导出 JSON/CSV/TXT；可选择只导英文。
+6. 将镜头送入生图队列，在图片库查看 seed、后端、模型、耗时和失败原因。
+
+超长仅提示，不强制截断；中文对照不会送入生图后端。
+
+## 数据、隐私与安全
+
+- 文章、提示词历史、任务、设置、生成图片、数据库迁移与备份均在 `data_dir`（默认 `./data`）。
+- 无遥测、使用统计、账号系统、跟踪像素或自动更新检查。
+- **只有你明确配置的 API 会收到你主动提交的内容。** demo 不调用外部 API。
+- 默认仅绑定 `127.0.0.1`。改为其他地址会显示警告；项目没有登录认证，面向可信本机单用户。
+- API Key 不会出现在浏览器设置响应、示例配置、provider 错误或备份配置中。不要把密钥放进源码、截图、Issue 或共享的命令历史。
+- Markdown 原始 HTML 转义；图片与归档路径穿越校验；导入和归档有大小限制。
+- 迁移和恢复前会保留数据库快照，位于 `data/backups/`。
+
+漏洞报告和暴露说明见 [`SECURITY.md`](SECURITY.md)。
+
+## CLI 与诊断
+
+```bash
+storyloom          # 启动并打开 http://127.0.0.1:8765
+storyloom doctor   # Python、端口、data 写权限、LLM 与生图连通性
+storyloom demo     # 通用虚构数据与本地假提供器，无需 Key
+```
+
+`doctor` 不打印 API Key 或上游响应正文；认证、地址/模型、限流、超时和连接失败均有可读提示。
+
+## 开发与贡献
+
+```bash
+uv sync --extra dev
+uv run ruff check src tests
+uv run ruff format --check src tests
+uv run pytest
+uv run python -m build
+```
+
+测试全部使用本地假 HTTP transport/server，不调用真实付费 API。总 Python 覆盖率门槛为 70%，提示词拼装、生成和数据库核心路径有直接测试。CI 矩阵为 Ubuntu/Windows × Python 3.10/3.12。
+
+欢迎贡献通用风格模板、文档、测试和 provider。请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md)、[行为准则](CODE_OF_CONDUCT.md) 和 [更新日志](CHANGELOG.md)。
+
+## FAQ
+
+**没有 Key 能用吗？**  
+可以，`storyloom demo` 可完整体验本地演示。真实 AI 写作和模型生图需要你自己的兼容服务。
+
+**内置 Ollama、ComfyUI 或模型吗？**  
+不内置。StoryLoom 是你单独安装的服务的客户端，不分发模型权重。
+
+**为什么不给默认模型名？**  
+不同服务和账号的模型不同。预设只给 endpoint，模型由用户填写。
+
+**数据在哪里？**  
+配置的 `data_dir`，通常为 `./data`。不会提交到 Git；完整备份由用户主动导出。
+
+**能用于局域网吗？**  
+它面向本机单用户，没有登录。修改监听地址需自行承担风险，请使用可信网络和合适的防火墙/反向代理控制。
+
+**为什么英文为准？**  
+许多生图服务对英文 tag 提示词更稳定；中文用于核对，但不会送入生图后端。
+
+## 路线图
+
+v0.1.0 之后的候选方向（非承诺）：更便利的风格管理、章节组织、provider 能力、浏览器可访问性检查与可选打包。Docker 为可选项，不是 v0.1.0 必需。
+
+## 许可证
+
+MIT，见 [`LICENSE`](LICENSE)。发布 fork 前请替换许可证与仓库 URL 中的 `YOUR NAME` 占位。

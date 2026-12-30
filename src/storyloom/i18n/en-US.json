@@ -124,6 +124,7 @@
   "setup.finish": "Save and start",
   "setup.testing": "Testing connection…",
   "setup.testBeforeSave": "Test the LLM connection before finishing setup.",
+  "setup.restartRequired": "Configuration saved. Stop this demo process and run `storyloom` to use the new configuration.",
   "setup.required": "Complete the first-run setup before using the workbench.",
   "config.saved": "Configuration saved.",
   "connection.ok": "Connection successful.",

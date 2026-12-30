@@ -1,32 +1,38 @@
-# StoryLoom example configuration. No credentials are stored here.
+# StoryLoom example configuration. Never put an API key value in this file.
 [app]
+# Keep loopback unless you understand the single-user, no-authentication risk.
 host = "127.0.0.1"
 port = 8765
-language = "auto"
-data_dir = "./data"
-demo_mode = false
+language = "auto" # Interface language: auto | zh-CN | en-US.
+data_dir = "./data" # All user content and local backups live here.
+demo_mode = false # Prefer the `storyloom demo` command for an offline demo.
 
 [llm]
-provider = "openai_compatible"
-preset = "custom"
-base_url = ""
-chat_path = ""
-model = ""
-api_key_env = "STORYLOOM_LLM_API_KEY"
-auth_header = "Authorization"
-extra_headers = {}
+provider = "openai_compatible" # openai_compatible | anthropic | demo
+preset = "custom" # openai | moonshot | deepseek | openrouter | ollama | llamacpp | lmstudio | custom
+base_url = "" # Empty uses the preset endpoint. Include any required /v1 prefix yourself.
+chat_path = "" # Empty uses /v1/chat/completions for OpenAI-compatible providers.
+model = "" # Required for real providers. No default model is imposed.
+api_key_env = "STORYLOOM_LLM_API_KEY" # Environment variable NAME, not the secret value.
+auth_header = "Authorization" # Authorization sends Bearer; other names send the key directly.
+extra_headers = {} # Non-secret headers only. Credentials and tokens are rejected.
 timeout_seconds = 120
 max_tokens = 4096
 
 [image]
-provider = "none"
-base_url = ""
-workflow = "presets/workflows/sdxl_txt2img.json"
+provider = "none" # none | comfyui | a1111 | demo
+base_url = "" # Required for ComfyUI/A1111, for example http://127.0.0.1:8188.
+api_prefix = "" # ComfyUI only: set "api" if the server exposes endpoints under /api.
+workflow = "presets/workflows/sdxl_txt2img.json" # ComfyUI API-format JSON, not UI-format JSON.
+# Each binding is NODE_ID.INPUT_NAME. Replace these when using your own workflow.
 bindings = { positive = "6.text", negative = "7.text", seed = "3.seed", width = "5.width", height = "5.height" }
 timeout_seconds = 300
+steps = 25 # A1111 txt2img defaults.
+cfg = 7.0
+sampler = "Euler a"
 
 [promptlab]
-output_language = "en"
-translation_language = "zh-CN"
-max_tokens_warn = 75
+output_language = "en" # English is authoritative and is sent to image backends.
+translation_language = "zh-CN" # References only; independent from interface language.
+max_tokens_warn = 75 # Advisory length warning; never silently truncates.
 show_translation = true

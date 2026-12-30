@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">StoryLoom screenshot placeholder</title>
+  <desc id="desc">A generic illustration of the local writing and prompt workbench, with no user content.</desc>
+  <rect width="1200" height="640" rx="24" fill="#121516"/>
+  <rect x="40" y="40" width="1120" height="560" rx="18" fill="#1c2021" stroke="#343b3c"/>
+  <text x="80" y="105" fill="#e6b874" font-family="system-ui,sans-serif" font-size="34" font-weight="700">StoryLoom</text>
+  <text x="80" y="145" fill="#9da6a5" font-family="system-ui,sans-serif" font-size="18">Local-first writing workbench · screenshot placeholder</text>
+  <rect x="80" y="195" width="450" height="340" rx="14" fill="#141819" stroke="#343b3c"/>
+  <rect x="575" y="195" width="545" height="340" rx="14" fill="#141819" stroke="#343b3c"/>
+  <g fill="#cdd2d0" font-family="system-ui,sans-serif" font-size="20">
+    <text x="110" y="240">Article library</text>
+    <text x="605" y="240">Prompt workshop</text>
+  </g>
+  <g fill="#343b3c">
+    <rect x="110" y="275" width="330" height="14" rx="7"/><rect x="110" y="310" width="370" height="14" rx="7"/>
+    <rect x="110" y="345" width="285" height="14" rx="7"/><rect x="110" y="410" width="120" height="38" rx="8"/>
+    <rect x="605" y="275" width="470" height="14" rx="7"/><rect x="605" y="310" width="425" height="14" rx="7"/>
+    <rect x="605" y="345" width="455" height="14" rx="7"/><rect x="605" y="410" width="120" height="38" rx="8"/>
+  </g>
+</svg>

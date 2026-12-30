@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a focused improvement to the local-first workbench.
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the workflow need without including private writing or personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should the user be able to do? What should remain local?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: fit
+    attributes:
+      label: Design fit
+      options:
+        - label: This suggestion does not require telemetry, an account system, or a CDN/front-end build chain.
+          required: true
+        - label: I have not included private writing, credentials, personal paths, or personal style collections.
+          required: true

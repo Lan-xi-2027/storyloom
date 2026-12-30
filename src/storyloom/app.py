@@ -49,7 +49,9 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
 
     @app.exception_handler(AppError)
     async def app_error(request: Request, exc: AppError) -> JSONResponse:
-        language = negotiate(selected.app.language, request.headers.get("accept-language", ""))
+        language = negotiate(
+            request.app.state.config.app.language, request.headers.get("accept-language", "")
+        )
         return JSONResponse(
             status_code=exc.status_code,
             content={"detail": translate(exc.message_key, language, detail=exc.detail)},
@@ -57,7 +59,9 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
 
     @app.exception_handler(ProviderFailure)
     async def provider_error(request: Request, exc: ProviderFailure) -> JSONResponse:
-        language = negotiate(selected.app.language, request.headers.get("accept-language", ""))
+        language = negotiate(
+            request.app.state.config.app.language, request.headers.get("accept-language", "")
+        )
         return JSONResponse(
             status_code=502,
             content={
@@ -72,7 +76,8 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
 
     app.state.jobs = JobQueue(database)
     app.state.jobs.register(
-        "image.generate", lambda payload: ImageService(database, selected).generate(payload)
+        "image.generate",
+        lambda payload: ImageService(database, app.state.config).generate(payload),
     )
     app.include_router(setup.router)
     app.include_router(settings.router)
@@ -89,7 +94,7 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict:
-        return {"ok": True, "version": "0.1.0", "demo": selected.app.demo_mode}
+        return {"ok": True, "version": "0.1.0", "demo": app.state.config.app.demo_mode}
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 

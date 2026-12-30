@@ -162,6 +162,7 @@ class StoryConfig(BaseModel):
     def public_dict(self) -> dict[str, Any]:
         """Return configuration without filesystem source paths or secret values."""
         data = self.model_dump(exclude={"source_path", "configured"})
+        data["app"]["data_dir"] = "./data"
         data["llm"]["api_key_configured"] = bool(os.environ.get(self.llm.api_key_env))
         data["app"]["non_loopback_warning"] = not is_loopback_host(self.app.host)
         return data

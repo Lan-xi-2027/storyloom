@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a reproducible problem using generic fictional data.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not include API keys, real names, personal file paths, private articles, or databases.** Replace private content with a minimal fictional example. Security vulnerabilities should use private reporting instead.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start with storyloom demo
+        2. Open ...
+        3. Choose ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: StoryLoom version or commit
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Python version
+      placeholder: Windows 11 / Python 3.12
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend involved
+      options: [Offline demo, OpenAI-compatible, Anthropic, ComfyUI, A1111, None / frontend only, Other]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized error output
+      description: Remove all keys, usernames, personal paths, private writing, and provider response secrets.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed personal data and secrets from this report.
+          required: true
+        - label: I can reproduce this on the latest release or main branch.
+          required: true

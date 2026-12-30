@@ -118,5 +118,12 @@ def save(payload: SetupPayload, request: Request) -> dict[str, Any]:
         destination.unlink(missing_ok=True)
         raise
     config.source_path = destination.resolve()
+    previous = request.app.state.config
+    if previous.app.demo_mode != config.app.demo_mode or previous.data_dir != config.data_dir:
+        return {
+            "ok": True,
+            "restart_required": True,
+            "config": config.public_dict(),
+        }
     request.app.state.config = config
-    return {"ok": True, "config": config.public_dict()}
+    return {"ok": True, "restart_required": False, "config": config.public_dict()}

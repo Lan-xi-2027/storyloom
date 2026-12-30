@@ -1,9 +1,216 @@
 # StoryLoom
 
-> **Project status:** v0.1.0 is being bootstrapped. This section will be replaced by the complete user guide before release.
+**A local-first writing workbench: an article library, AI continuation and rewriting, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
 
-StoryLoom is a local-first writing workbench: an article library, AI continuation and rewriting, and an image-prompt workshop with positive, negative, and style fields. It can optionally send prompts to a local image backend. It is single-machine, single-user, account-free, and telemetry-free.
+[简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
+
+> **v0.1.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+
+<!-- Add a screenshot or short demo GIF here before publishing. Do not include private writing, local paths, or API keys. -->
+![Screenshot placeholder](docs/screenshot-placeholder.svg)
+
+## Features
+
+- **Article library:** create, search, read, edit, and organize chapters; import pasted text, Markdown, TXT, and optional DOCX.
+- **AI writing:** continue or rewrite with streaming output and cancellation through OpenAI-compatible or Anthropic APIs.
+- **Prompt workshop:** generate multiple visual scenes in one request; strict JSON validation and one automatic repair attempt.
+- **Editable three-part prompts:** positive, negative, and style fields; weighted-tag preservation, deduplication, and non-destructive length warnings.
+- **Bilingual workflow:** English prompts are authoritative and are the only prompt text sent to image generation; Chinese references can be hidden or omitted from exports.
+- **Style presets:** five generic built-in styles plus user-defined YAML/JSON templates.
+- **Image backends:** prompt-only mode, ComfyUI, and A1111-compatible services (including Forge and SD.Next); queued jobs, retry, and metadata history.
+- **Portable backups:** a ZIP containing the SQLite database, images, and sanitized configuration; staged validation and automatic restore points.
+- **Offline demo:** fictional sample data and deterministic local fake providers; no API key or external request is needed.
+- **No front-end build chain:** no Node dependencies, CDN, hosted fonts, account system, analytics, or update checks.
+
+## 30-second quick start
+
+### Try the offline demo
+
+```bash
+git clone https://github.com/YOUR_NAME/storyloom.git
+cd storyloom
+uv sync
+uv run storyloom demo
+```
+
+Open <http://127.0.0.1:8765>. The demo generates writing, prompts, and clearly marked SVG placeholder images entirely locally.
+
+### pip
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -e .
+storyloom demo
+```
+
+For DOCX imports, install `storyloom[docx]` (or `.[docx]` from a source checkout).
+
+### One-command scripts
+
+```text
+Windows:       scripts\start.bat demo
+macOS/Linux:   sh scripts/start.sh demo
+```
+
+The scripts create `.venv` when absent, install the project, start it, and open the browser on Windows. The Unix script starts the app; open the printed local URL yourself.
+
+### Use a real provider
+
+Run `storyloom` without `demo`. With no configuration, the first-run wizard asks for your interface language, LLM endpoint and model, and optional image backend. Test the LLM connection before saving. Alternatively:
+
+```bash
+cp config.example.toml config.toml
+# Edit config.toml and set base_url and model.
+export STORYLOOM_LLM_API_KEY='your-key'  # Use the appropriate command on Windows.
+storyloom
+```
+
+Never put the key itself in `config.toml` or `extra_headers`.
+
+## Configuration
+
+Configuration is discovered in this order:
+
+1. `STORYLOOM_CONFIG` environment variable (explicit file path)
+2. `./config.toml`
+3. `~/.config/storyloom/config.toml`
+4. No file: open the `/setup` wizard
+
+`.env` in the current directory is loaded for environment variables. Real `config.toml`, `.env`, and `data/` are gitignored. Secrets are referenced only by `api_key_env`.
+
+```toml
+[app]
+host = "127.0.0.1"
+port = 8765
+language = "auto" # auto | zh-CN | en-US
+data_dir = "./data"
+
+[llm]
+provider = "openai_compatible"
+preset = "custom"
+base_url = "http://127.0.0.1:1234"
+chat_path = "/v1/chat/completions"
+model = "your-selected-model" # No default model is imposed.
+api_key_env = "STORYLOOM_LLM_API_KEY"
+
+[image]
+provider = "none" # none | comfyui | a1111
+```
+
+See [`config.example.toml`](config.example.toml) for all options, comments, and image workflow bindings. Invalid values produce field-specific errors rather than a bare traceback.
+
+### LLM backend compatibility
+
+| Preset / provider | Typical base URL | Notes |
+|---|---|---|
+| OpenAI | `https://api.openai.com` | Select or enter a model available to your account. |
+| Moonshot | `https://api.moonshot.cn` | OpenAI-compatible chat endpoint. |
+| DeepSeek | `https://api.deepseek.com` | OpenAI-compatible chat endpoint. |
+| OpenRouter | `https://openrouter.ai/api` | OpenAI-compatible endpoint; model availability varies. |
+| Ollama | `http://127.0.0.1:11434` | Enable/use its OpenAI-compatible endpoint. |
+| llama.cpp | `http://127.0.0.1:8080` | Use the server's compatible endpoint. |
+| LM Studio | `http://127.0.0.1:1234` | Use the local server's compatible endpoint. |
+| Custom OpenAI-compatible | User-defined | Set `base_url`, `chat_path`, optional `auth_header`, and non-secret `extra_headers`. |
+| Anthropic | `https://api.anthropic.com` | Uses the Messages API and `x-api-key`. |
+
+A custom OpenAI-compatible local proxy sometimes called **XiaoYi Work** can be documented as a custom endpoint by changing `base_url` and `chat_path`. **This is only a generic compatibility example, not an official integration, endorsement, default backend, or bundled component.** No private proxy address or port is shipped.
+
+Only configured provider endpoints receive content, and only when you explicitly test, generate, or request a connection. Preset URLs do not cause background requests.
+
+### Image backends
+
+| Provider | Connectivity check | Generation |
+|---|---|---|
+| `none` | Always available | Prompts only; no image request. |
+| ComfyUI | `GET /system_stats` | `POST /prompt`, poll `/history/{id}`, download through `/view`. |
+| A1111 | `GET /sdapi/v1/options` | `POST /sdapi/v1/txt2img`; also intended for compatible Forge/SD.Next APIs. |
+
+For ComfyUI, export an **API-format workflow** from your own installation. The included `presets/workflows/sdxl_txt2img.json` is a minimal generic template, not a bundled model. Replace `YOUR_MODEL.safetensors` with a checkpoint installed in your ComfyUI environment, or replace the entire workflow. Set `workflow` to its path and map fields with `bindings`:
+
+```toml
+[image]
+provider = "comfyui"
+base_url = "http://127.0.0.1:8188"
+api_prefix = "" # Set "api" only if your server uses that prefix.
+workflow = "presets/workflows/sdxl_txt2img.json"
+bindings = { positive = "6.text", negative = "7.text", seed = "3.seed", width = "5.width", height = "5.height" }
+```
+
+Node IDs are not hard-coded in the provider. Missing nodes or fields produce readable errors. A1111 steps, CFG, sampler, seed, and dimensions are configurable. Supported aspect presets are 1024×1024, 832×1216, and 1216×832.
+
+## Prompt workshop
+
+1. Paste an article, chapter, or scene and choose a style template.
+2. Choose the scene count and aspect ratio. Enable image generation only if a backend is configured.
+3. The LLM returns scene JSON containing source quotes, English prompt fields, Chinese references, and notes.
+4. Edit any field. The assembled positive prompt is `style_en + positive_en`, deduplicated without removing `(tag:1.2)` weights.
+5. Copy individual fields or export the batch as JSON, CSV, or TXT. Select English-only export when needed.
+6. Send a scene to the image queue and inspect its seed, backend, model, duration, and errors in the image library.
+
+Length warnings are advisory; prompts are never silently truncated. Chinese references are not sent to image backends.
+
+## Data, privacy, and security
+
+- All articles, prompt runs, jobs, settings, generated images, database migrations, and backups stay under `data_dir` (default `./data`).
+- StoryLoom has no telemetry, usage statistics, account system, tracking pixels, or automatic update checks.
+- **Only APIs you explicitly configure can receive the text you submit to them.** The demo uses no external API.
+- The app binds to `127.0.0.1` by default. Binding to another address displays warnings; the app has no authentication and is intended for one trusted local user.
+- API keys are never included in browser settings responses, example configuration, provider errors, or generated backup configuration. Do not put them in source files, screenshots, issue reports, or shell history shared with others.
+- Markdown raw HTML is disabled by escaping; image and archive paths are traversal-checked; import and archive sizes are limited.
+- Back up before testing pre-release migrations. Migration and restore operations preserve database snapshots under `data/backups/`.
+
+See [`SECURITY.md`](SECURITY.md) for reporting and exposure guidance.
+
+## CLI and diagnostics
+
+```bash
+storyloom          # Start and open http://127.0.0.1:8765
+storyloom doctor   # Python, port, data write access, LLM and image connectivity
+storyloom demo     # Fictional data and local fake providers; no key needed
+```
+
+`doctor` does not print API keys or provider response bodies. A connection check can fail with a readable authentication, missing endpoint/model, rate-limit, timeout, or connection error.
+
+## Development
+
+```bash
+uv sync --extra dev
+uv run ruff check src tests
+uv run ruff format --check src tests
+uv run pytest
+uv run python -m build
+```
+
+Tests use local fake HTTP transports/servers, not real paid APIs. The suite enforces at least 70% total Python coverage; core prompt assembly, generation, and database paths are covered directly. CI runs Ubuntu and Windows on Python 3.10 and 3.12.
+
+Contributions are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md). Adding a generic style preset is the easiest first contribution. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) and [keep a changelog](CHANGELOG.md).
+
+## FAQ
+
+**Does the app work without a key?**  
+Yes. `storyloom demo` provides the complete local demo flow. Real AI writing and model-based image generation require your own compatible services.
+
+**Is Ollama or ComfyUI bundled?**  
+No. StoryLoom is a client for services you install and configure separately. No model weights are distributed.
+
+**Why is there no default model name?**  
+Model availability differs by provider and account. Presets provide only endpoint defaults; choose or type the model yourself.
+
+**Where is my data?**  
+Under the configured `data_dir`, normally `./data`. It is excluded from Git. Full backups are explicit user actions.
+
+**Can I use it on a LAN?**  
+It is designed for local single-user use and has no login. Changing the bind address is at your own risk; use a trusted network and appropriate firewall/reverse-proxy controls.
+
+**Why English prompts with Chinese references?**  
+Many image backends perform predictably with English tag-style prompts. The Chinese fields aid review but are never sent to the image backend.
+
+## Roadmap
+
+Planned candidates after v0.1.0 (not promises): additional style management conveniences, richer chapter organization, more provider capabilities, improved browser-based accessibility checks, and optional packaging improvements. Docker is optional and is not required for v0.1.0.
 
 ## License
 
-MIT. Replace `YOUR NAME` in `LICENSE` before publishing.
+MIT — see [`LICENSE`](LICENSE). Replace `YOUR NAME` in the license and repository URLs before publishing your fork.

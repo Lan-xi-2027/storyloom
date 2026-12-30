@@ -31,7 +31,12 @@ export async function setupPage() {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!tested) { notify(t('setup.testBeforeSave'), true); return; }
-    try { await api('/api/setup', { method: 'POST', body: JSON.stringify(payload()) }); location.reload(); }
-    catch (error) { notify(error.message, true); }
+    try {
+      const saved = await api('/api/setup', { method: 'POST', body: JSON.stringify(payload()) });
+      if (saved.restart_required) {
+        document.querySelector('#setup-result').textContent = t('setup.restartRequired');
+        notify(t('setup.restartRequired'));
+      } else location.reload();
+    } catch (error) { notify(error.message, true); }
   });
 }

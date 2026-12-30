@@ -23,7 +23,8 @@ class DemoLLMProvider(LLMProvider):
         if '"scenes"' in prompt or "strict JSON" in prompt:
             from storyloom.demo import demo_scenes
 
-            text = __import__("json").dumps(demo_scenes(prompt), ensure_ascii=False)
+            scene_prompt = "\n".join(message["content"] for message in messages)
+            text = __import__("json").dumps(demo_scenes(scene_prompt), ensure_ascii=False)
         else:
             text = (
                 "\n\nThe station lights came on one by one as the evening train approached. "

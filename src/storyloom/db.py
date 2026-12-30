@@ -123,13 +123,19 @@ class Database:
             return int(cursor.lastrowid)
 
     def fetch_one(self, sql: str, parameters: tuple[Any, ...] = ()) -> dict[str, Any] | None:
-        with self.connect() as connection:
+        connection = self.connect()
+        try:
             row = connection.execute(sql, parameters).fetchone()
             return dict(row) if row else None
+        finally:
+            connection.close()
 
     def fetch_all(self, sql: str, parameters: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
-        with self.connect() as connection:
+        connection = self.connect()
+        try:
             return [dict(row) for row in connection.execute(sql, parameters).fetchall()]
+        finally:
+            connection.close()
 
     def set_setting(self, key: str, value: Any) -> None:
         self.execute(

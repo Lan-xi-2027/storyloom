@@ -1,0 +1,8 @@
+id: cel-animation
+name: 赛璐璐动画
+name_en: Cel Animation
+description: Crisp animation cels with clean contours and controlled color shapes.
+style: cel animation, clean line art, flat colors, limited shading, dynamic composition, hand-painted background
+positive: expressive silhouette, clear focal point, consistent anatomy
+negative: photorealistic skin, painterly texture, text, watermark, logo, blurry, deformed hands
+notes: Useful for action poses and storyboard-like frames.

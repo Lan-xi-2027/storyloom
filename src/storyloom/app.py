@@ -62,12 +62,13 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
             },
         )
 
-    from storyloom.routes import articles, settings, setup, writing
+    from storyloom.routes import articles, promptlab, settings, setup, writing
 
     app.include_router(setup.router)
     app.include_router(settings.router)
     app.include_router(articles.router)
     app.include_router(writing.router)
+    app.include_router(promptlab.router)
 
     if selected.app.demo_mode:
         from storyloom.demo import seed_demo

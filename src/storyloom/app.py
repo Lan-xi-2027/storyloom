@@ -66,7 +66,7 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
             },
         )
 
-    from storyloom.routes import articles, images, promptlab, settings, setup, writing
+    from storyloom.routes import articles, backup, images, promptlab, settings, setup, writing
     from storyloom.services.images import ImageService
     from storyloom.services.jobs import JobQueue
 
@@ -80,6 +80,7 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
     app.include_router(writing.router)
     app.include_router(promptlab.router)
     app.include_router(images.router)
+    app.include_router(backup.router)
 
     if selected.app.demo_mode:
         from storyloom.demo import seed_demo

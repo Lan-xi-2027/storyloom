@@ -30,7 +30,11 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.database = database
         app.state.config = selected
-        yield
+        app.state.jobs.start()
+        try:
+            yield
+        finally:
+            await app.state.jobs.stop()
 
     app = FastAPI(
         title="StoryLoom",
@@ -62,13 +66,20 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
             },
         )
 
-    from storyloom.routes import articles, promptlab, settings, setup, writing
+    from storyloom.routes import articles, images, promptlab, settings, setup, writing
+    from storyloom.services.images import ImageService
+    from storyloom.services.jobs import JobQueue
 
+    app.state.jobs = JobQueue(database)
+    app.state.jobs.register(
+        "image.generate", lambda payload: ImageService(database, selected).generate(payload)
+    )
     app.include_router(setup.router)
     app.include_router(settings.router)
     app.include_router(articles.router)
     app.include_router(writing.router)
     app.include_router(promptlab.router)
+    app.include_router(images.router)
 
     if selected.app.demo_mode:
         from storyloom.demo import seed_demo

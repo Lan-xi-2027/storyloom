@@ -249,7 +249,8 @@ def resolve_workflow_path(config: StoryConfig) -> Path:
     path = Path(config.image.workflow).expanduser()
     if path.is_absolute():
         return path.resolve()
-    candidates = [Path.cwd() / path, PROJECT_ROOT / path]
+    packaged = Path(__file__).parent / "resources" / "workflows" / path.name
+    candidates = [Path.cwd() / path, PROJECT_ROOT / path, packaged]
     if config.source_path:
         candidates.insert(0, config.source_path.parent / path)
     for candidate in candidates:

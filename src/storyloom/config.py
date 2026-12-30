@@ -230,10 +230,18 @@ def load_config(
             "No configuration found. Run storyloom and open /setup, or set STORYLOOM_CONFIG."
         )
     if demo:
-        raw.setdefault("app", {})["demo_mode"] = True
-        raw.setdefault("llm", {})["provider"] = "demo"
-        raw["llm"]["model"] = "local-demo"
-        raw.setdefault("image", {})["provider"] = "demo"
+        raw = {
+            "app": {
+                "host": raw.get("app", {}).get("host", "127.0.0.1"),
+                "port": raw.get("app", {}).get("port", 8765),
+                "language": raw.get("app", {}).get("language", "auto"),
+                "data_dir": raw.get("app", {}).get("data_dir", "./data"),
+                "demo_mode": True,
+            },
+            "llm": {"provider": "demo", "model": "local-demo"},
+            "image": {"provider": "demo"},
+            "promptlab": raw.get("promptlab", {}),
+        }
     try:
         config = StoryConfig.model_validate(raw)
     except ValidationError as exc:

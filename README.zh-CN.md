@@ -27,7 +27,7 @@
 ### 离线体验
 
 ```bash
-git clone https://github.com/YOUR_NAME/storyloom.git
+git clone https://github.com/Lan-xi-2027/storyloom.git
 cd storyloom
 uv sync
 uv run storyloom demo
@@ -213,4 +213,4 @@ v0.1.0 之后的候选方向（非承诺）：更便利的风格管理、章节�
 
 ## 许可证
 
-MIT，见 [`LICENSE`](LICENSE)。发布 fork 前请替换许可证与仓库 URL 中的 `YOUR NAME` 占位。
+MIT，见 [`LICENSE`](LICENSE)。Copyright (c) 2026 **Lan-xi-2027**。发布 fork 前请替换为你自己的作者署名与仓库 URL。

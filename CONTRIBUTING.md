@@ -9,7 +9,7 @@ Thank you for helping improve a local-first, privacy-conscious writing tool. Ple
 - No Node installation or front-end build step
 
 ```bash
-git clone https://github.com/YOUR_NAME/storyloom.git
+git clone https://github.com/Lan-xi-2027/storyloom.git
 cd storyloom
 uv sync --extra dev
 uv run storyloom demo

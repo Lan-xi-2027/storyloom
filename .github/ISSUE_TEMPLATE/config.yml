@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/YOUR_NAME/storyloom/security/advisories/new
+    url: https://github.com/Lan-xi-2027/storyloom/security/advisories/new
     about: Use private vulnerability reporting. Never publish secrets or private user data.

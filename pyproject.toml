@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "YOUR NAME" }]
+authors = [{ name = "Lan-xi-2027" }]
 keywords = ["writing", "local-first", "fastapi", "prompts", "comfyui"]
 classifiers = [
   "Development Status :: 3 - Alpha",

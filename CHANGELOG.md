@@ -26,5 +26,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Escaped Markdown raw HTML, safe image paths, restricted archive members, and upload/expansion limits.
 - No telemetry, account system, hosted front-end resources, or automatic update requests.
 
-[Unreleased]: https://github.com/YOUR_NAME/storyloom/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/YOUR_NAME/storyloom/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Lan-xi-2027/storyloom/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Lan-xi-2027/storyloom/releases/tag/v0.1.0

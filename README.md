@@ -27,7 +27,7 @@
 ### Try the offline demo
 
 ```bash
-git clone https://github.com/YOUR_NAME/storyloom.git
+git clone https://github.com/Lan-xi-2027/storyloom.git
 cd storyloom
 uv sync
 uv run storyloom demo
@@ -213,4 +213,4 @@ Planned candidates after v0.1.0 (not promises): additional style management conv
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). Replace `YOUR NAME` in the license and repository URLs before publishing your fork.
+MIT — see [`LICENSE`](LICENSE). Copyright (c) 2026 **Lan-xi-2027**. Forks should replace the author and repository URLs with their own identity before publishing.

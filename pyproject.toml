@@ -29,6 +29,7 @@ dependencies = [
   "httpx>=0.27,<1",
   "pydantic>=2.9,<3",
   "python-dotenv>=1.0,<2",
+  "python-multipart>=0.0.20,<1",
   "pyyaml>=6.0,<7",
   "tomli>=2.0; python_version < '3.11'",
 ]
@@ -93,3 +94,5 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 "tests/*" = ["B011"]
 "src/storyloom/demo.py" = ["E501", "RUF001"]
 "src/storyloom/providers/image/demo.py" = ["E501"]
+"src/storyloom/routes/articles.py" = ["B008"]
+"src/storyloom/services/writing.py" = ["E501"]

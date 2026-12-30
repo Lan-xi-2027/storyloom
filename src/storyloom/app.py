@@ -62,10 +62,17 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
             },
         )
 
-    from storyloom.routes import settings, setup
+    from storyloom.routes import articles, settings, setup, writing
 
     app.include_router(setup.router)
     app.include_router(settings.router)
+    app.include_router(articles.router)
+    app.include_router(writing.router)
+
+    if selected.app.demo_mode:
+        from storyloom.demo import seed_demo
+
+        seed_demo(database)
 
     @app.get("/api/health")
     def health() -> dict:

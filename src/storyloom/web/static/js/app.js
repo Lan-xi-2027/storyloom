@@ -15,7 +15,12 @@ async function setupPage(){
   form.onsubmit = async event=>{event.preventDefault();try{await api('/api/setup',{method:'POST',body:JSON.stringify(payload())});location.reload();}catch(e){notify(e.message)}};
 }
 async function home(){
-  app.innerHTML = '<h1>Your local writing workbench</h1><div class="card"><h2>StoryLoom v0.1.0</h2><p>No accounts, telemetry, or external front-end resources.</p><p>The article library, writing assistant, prompt workshop, and image library are available through the API as each release stage is completed.</p></div>';
+  document.querySelector('#navigation').innerHTML = '<a href="#articles">Articles</a><a href="#writing">AI writing</a><a href="#settings">Settings</a>';
+  const data = await api('/api/articles');
+  app.innerHTML = `<h1>Your local writing workbench</h1><div class="card"><h2>Articles</h2>${data.items.map(item=>`<article><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.excerpt)}</p></article>`).join('')||'<p>No articles yet.</p>'}</div><div class="card"><h2>AI writing</h2><textarea id="source" placeholder="Paste a passage">The old station was quiet.</textarea><input id="instruction" placeholder="Optional instruction"><button id="generate" class="primary">Continue</button> <button id="cancel" disabled>Stop</button><pre id="output"></pre></div>`;
+  const generate=document.querySelector('#generate'),cancel=document.querySelector('#cancel'),output=document.querySelector('#output');let controller;
+  generate.onclick=async()=>{controller=new AbortController();generate.disabled=true;cancel.disabled=false;output.textContent='';try{const response=await fetch('/api/writing/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:document.querySelector('#source').value,instruction:document.querySelector('#instruction').value}),signal:controller.signal});const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const events=buffer.split('\n\n');buffer=events.pop();for(const event of events){const line=event.split('\n').find(x=>x.startsWith('data:'));if(line){const data=JSON.parse(line.slice(5));if(data.text)output.textContent+=data.text;if(data.message)notify(data.message)}}}}catch(e){if(e.name!=='AbortError')notify(e.message)}finally{generate.disabled=false;cancel.disabled=true}};
+  cancel.onclick=()=>{controller?.abort();generate.disabled=false;cancel.disabled=true};
 }
 const status = await api('/api/setup/status');
 if (!status.configured) await setupPage(); else await home();

@@ -1,0 +1,18 @@
+{
+  "app.name": "StoryLoom",
+  "setup.required": "Complete the first-run setup before using the workbench.",
+  "config.saved": "Configuration saved.",
+  "connection.ok": "Connection successful.",
+  "connection.failed": "Connection failed: {detail}",
+  "provider.auth": "Authentication failed. Check the API key environment variable and its value.",
+  "provider.not_found": "The endpoint or model was not found. Check the base URL, path, and model name.",
+  "provider.rate_limit": "The provider rate limit was reached. Wait and try again.",
+  "provider.timeout": "The provider timed out. Check the service or increase the timeout.",
+  "provider.connection": "Could not connect. Check that the configured service is running and the URL is correct.",
+  "provider.response": "The provider returned an unreadable response.",
+  "provider.http": "The provider returned HTTP {status}.",
+  "provider.cancelled": "Generation was cancelled.",
+  "network.warning": "This server is not bound to a loopback address. Other devices may be able to reach it.",
+  "not.found": "The requested item was not found.",
+  "demo.only": "This action is available with built-in demo data."
+}

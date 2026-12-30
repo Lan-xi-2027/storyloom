@@ -14,7 +14,9 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command")
     subparsers.add_parser("start", help="Start the local web application (default).")
     subparsers.add_parser("doctor", help="Check the local environment and configured providers.")
-    subparsers.add_parser("demo", help="Start with built-in fictional data and local fake providers.")
+    subparsers.add_parser(
+        "demo", help="Start with built-in fictional data and local fake providers."
+    )
     return parser
 
 

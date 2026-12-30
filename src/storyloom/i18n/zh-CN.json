@@ -1,0 +1,18 @@
+{
+  "app.name": "StoryLoom",
+  "setup.required": "请先完成首次启动向导。",
+  "config.saved": "配置已保存。",
+  "connection.ok": "连接成功。",
+  "connection.failed": "连接失败：{detail}",
+  "provider.auth": "认证失败，请检查 API Key 环境变量及其值。",
+  "provider.not_found": "端点或模型不存在，请检查 base URL、路径和模型名。",
+  "provider.rate_limit": "已达到提供方频率限制，请稍后重试。",
+  "provider.timeout": "提供方响应超时，请检查服务或增大超时时间。",
+  "provider.connection": "无法连接，请确认配置的服务已启动且地址正确。",
+  "provider.response": "提供方返回了无法解析的响应。",
+  "provider.http": "提供方返回 HTTP {status}。",
+  "provider.cancelled": "生成已中断。",
+  "network.warning": "服务未绑定回环地址，其他设备可能能够访问。",
+  "not.found": "找不到请求的项目。",
+  "demo.only": "此操作仅适用于内置演示数据。"
+}

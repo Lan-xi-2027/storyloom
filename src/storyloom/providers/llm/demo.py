@@ -1,0 +1,49 @@
+"""Offline deterministic provider used only in explicit demo mode."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from typing import Any
+
+from storyloom.providers.base import LLMProvider
+
+
+class DemoLLMProvider(LLMProvider):
+    async def health(self) -> dict[str, Any]:
+        return {"ok": True, "provider": "demo", "detail": "Offline demo provider"}
+
+    async def list_models(self) -> list[str]:
+        return ["local-demo"]
+
+    async def chat(
+        self, messages: list[dict[str, str]], *, stream: bool = True
+    ) -> AsyncIterator[str] | str:
+        prompt = messages[-1]["content"] if messages else ""
+        if '"scenes"' in prompt or "strict JSON" in prompt:
+            from storyloom.demo import demo_scenes
+
+            text = __import__("json").dumps(demo_scenes(prompt), ensure_ascii=False)
+        else:
+            text = (
+                "\n\nThe station lights came on one by one as the evening train approached. "
+                "Mara folded the unfinished letter and listened to the rails hum. For the first "
+                "time that day, leaving felt less like an escape and more like a choice."
+            )
+        if not stream:
+            return text
+
+        async def generate() -> AsyncIterator[str]:
+            for token in text.split(" "):
+                await asyncio.sleep(0.015)
+                yield token + " "
+
+        return generate()
+
+    async def chat_json(
+        self, messages: list[dict[str, str]], schema: dict[str, Any]
+    ) -> dict[str, Any]:
+        import json
+
+        result = await self.chat(messages, stream=False)
+        return json.loads(result)

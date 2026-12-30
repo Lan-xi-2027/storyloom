@@ -91,3 +91,5 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["B011"]
+"src/storyloom/demo.py" = ["E501", "RUF001"]
+"src/storyloom/providers/image/demo.py" = ["E501"]

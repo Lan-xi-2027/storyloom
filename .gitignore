@@ -1,0 +1,45 @@
+# Local runtime data and secrets
+data/
+.env
+.env.*
+!.env.example
+config.toml
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+dist/
+build/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated media and backups
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.zip
+!tests/fixtures/**/*.png
+
+# Temporary files
+*.tmp
+*.bak
+*.swp

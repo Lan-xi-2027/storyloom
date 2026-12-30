@@ -1,0 +1,32 @@
+# StoryLoom example configuration. No credentials are stored here.
+[app]
+host = "127.0.0.1"
+port = 8765
+language = "auto"
+data_dir = "./data"
+demo_mode = false
+
+[llm]
+provider = "openai_compatible"
+preset = "custom"
+base_url = ""
+chat_path = ""
+model = ""
+api_key_env = "STORYLOOM_LLM_API_KEY"
+auth_header = "Authorization"
+extra_headers = {}
+timeout_seconds = 120
+max_tokens = 4096
+
+[image]
+provider = "none"
+base_url = ""
+workflow = "presets/workflows/sdxl_txt2img.json"
+bindings = { positive = "6.text", negative = "7.text", seed = "3.seed", width = "5.width", height = "5.height" }
+timeout_seconds = 300
+
+[promptlab]
+output_language = "en"
+translation_language = "zh-CN"
+max_tokens_warn = 75
+show_translation = true

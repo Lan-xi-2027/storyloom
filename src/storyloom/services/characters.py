@@ -609,6 +609,25 @@ class CharacterService:
             )
         return self.db.fetch_all("SELECT * FROM characters ORDER BY updated_at DESC, id DESC")
 
+    def list_brief(self, query: str = "") -> list[dict[str, Any]]:
+        """Return only the fields a character list needs, skipping long profile text.
+
+        Filtering and ordering match ``list`` exactly so it can be used as a drop-in
+        replacement for list views that do not render full profiles.
+        """
+        if query:
+            pattern = f"%{query}%"
+            return self.db.fetch_all(
+                "SELECT id, name, role, aliases, updated_at FROM characters "
+                "WHERE name LIKE ? OR aliases LIKE ? OR role LIKE ? OR summary LIKE ? "
+                "ORDER BY updated_at DESC, id DESC",
+                (pattern, pattern, pattern, pattern),
+            )
+        return self.db.fetch_all(
+            "SELECT id, name, role, aliases, updated_at FROM characters "
+            "ORDER BY updated_at DESC, id DESC"
+        )
+
     def get(self, character_id: int) -> dict[str, Any] | None:
         return self.db.fetch_one("SELECT * FROM characters WHERE id = ?", (character_id,))
 

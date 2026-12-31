@@ -71,7 +71,6 @@ class SettingsPage(Page):
         grid = tk.Frame(body, background=COLORS["surface"])
         grid.pack(fill="x", pady=(10, 0))
         grid.columnconfigure(1, weight=1)
-        grid.columnconfigure(3, weight=1)
 
         ttk.Label(grid, text=self.t("settings.preset"), style="CardLabel.TLabel").grid(
             row=0, column=0, sticky="w", padx=(0, 12), pady=5
@@ -88,26 +87,27 @@ class SettingsPage(Page):
             grid, state="readonly", values=["openai_compatible", "anthropic", "demo"]
         )
         self.provider.set(current.llm.provider)
-        self.provider.grid(row=1, column=1, sticky="ew", pady=5, padx=(0, 16))
+        self.provider.grid(row=1, column=1, columnspan=3, sticky="ew", pady=5)
+
         ttk.Label(grid, text=self.t("settings.chatPath"), style="CardLabel.TLabel").grid(
-            row=1, column=2, sticky="w", padx=(0, 12), pady=5
+            row=2, column=0, sticky="w", padx=(0, 12), pady=5
         )
         self.chat_path = ttk.Entry(grid)
         self.chat_path.insert(0, current.llm.chat_path)
-        self.chat_path.grid(row=1, column=3, sticky="ew", pady=5)
+        self.chat_path.grid(row=2, column=1, columnspan=3, sticky="ew", pady=5)
 
         ttk.Label(grid, text=self.t("settings.baseUrl"), style="CardLabel.TLabel").grid(
-            row=2, column=0, sticky="w", padx=(0, 12), pady=5
+            row=3, column=0, sticky="w", padx=(0, 12), pady=5
         )
         self.base_url = ttk.Entry(grid)
         self.base_url.insert(0, current.llm.base_url)
-        self.base_url.grid(row=2, column=1, columnspan=3, sticky="ew", pady=5)
+        self.base_url.grid(row=3, column=1, columnspan=3, sticky="ew", pady=5)
 
         ttk.Label(grid, text=self.t("settings.model"), style="CardLabel.TLabel").grid(
-            row=3, column=0, sticky="w", padx=(0, 12), pady=5
+            row=4, column=0, sticky="w", padx=(0, 12), pady=5
         )
         model_row = tk.Frame(grid, background=COLORS["surface"])
-        model_row.grid(row=3, column=1, columnspan=3, sticky="ew", pady=5)
+        model_row.grid(row=4, column=1, columnspan=3, sticky="ew", pady=5)
         self.model = ttk.Combobox(model_row, values=[], state="normal")
         self.model.set(current.llm.model)
         self.model.pack(side="left", fill="x", expand=True)
@@ -116,10 +116,10 @@ class SettingsPage(Page):
         )
 
         ttk.Label(grid, text=self.t("settings.apiKey"), style="CardLabel.TLabel").grid(
-            row=4, column=0, sticky="w", padx=(0, 12), pady=5
+            row=5, column=0, sticky="w", padx=(0, 12), pady=5
         )
         key_row = tk.Frame(grid, background=COLORS["surface"])
-        key_row.grid(row=4, column=1, columnspan=3, sticky="ew", pady=5)
+        key_row.grid(row=5, column=1, columnspan=3, sticky="ew", pady=5)
         self.api_key = ttk.Entry(key_row, show="•")
         self.api_key.pack(side="left", fill="x", expand=True)
         self.key_status = ttk.Label(key_row, text="", style="CardMuted.TLabel")

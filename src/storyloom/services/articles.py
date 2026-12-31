@@ -37,6 +37,48 @@ class ArticleService:
             "FROM articles ORDER BY updated_at DESC"
         )
 
+    def list_tree(self, query: str = "") -> list[dict[str, Any]]:
+        """Return articles with lightweight chapter rows for the library tree.
+
+        Unlike ``list`` + per-article ``get`` calls this never loads article or chapter
+        bodies and uses a fixed two queries, independent of the number of articles.
+        """
+        if query:
+            pattern = f"%{query}%"
+            articles = self.db.fetch_all(
+                "SELECT id, title, format, updated_at FROM articles "
+                "WHERE title LIKE ? OR content LIKE ? ORDER BY updated_at DESC",
+                (pattern, pattern),
+            )
+            chapters = self.db.fetch_all(
+                "SELECT id, article_id, title, position FROM chapters "
+                "WHERE article_id IN (SELECT id FROM articles "
+                "WHERE title LIKE ? OR content LIKE ?) "
+                "ORDER BY article_id, position, id",
+                (pattern, pattern),
+            )
+        else:
+            articles = self.db.fetch_all(
+                "SELECT id, title, format, updated_at FROM articles ORDER BY updated_at DESC"
+            )
+            chapters = self.db.fetch_all(
+                "SELECT id, article_id, title, position FROM chapters "
+                "ORDER BY article_id, position, id"
+            )
+        chapters_by_article: dict[int, list[dict[str, Any]]] = {}
+        for chapter in chapters:
+            chapters_by_article.setdefault(int(chapter["article_id"]), []).append(
+                {
+                    "id": chapter["id"],
+                    "title": chapter["title"],
+                    "position": chapter["position"],
+                }
+            )
+        return [
+            {**article, "chapters": chapters_by_article.get(int(article["id"]), [])}
+            for article in articles
+        ]
+
     def get(self, article_id: int) -> dict[str, Any] | None:
         article = self.db.fetch_one("SELECT * FROM articles WHERE id = ?", (article_id,))
         if article:

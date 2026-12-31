@@ -22,6 +22,17 @@ ELLIPSIS = "\u2026"
 MERGE_JOINER = "\u3001"
 
 
+def _boxes_overlap(
+    first: tuple[float, float, float, float], second: tuple[float, float, float, float]
+) -> bool:
+    return not (
+        first[2] <= second[0]
+        or first[0] >= second[2]
+        or first[3] <= second[1]
+        or first[1] >= second[3]
+    )
+
+
 class RelationsPage(Page):
     def _build(self) -> None:
         self.nodes: list[dict[str, Any]] = []
@@ -34,6 +45,10 @@ class RelationsPage(Page):
         self.selected_edge_id: int | None = None
         self._normalized_positions: dict[int, tuple[float, float]] = {}
         self._redraw_job: str | None = None
+        self._layout_key: tuple[Any, ...] | None = None
+        self._layout_cache: dict[int, tuple[float, float]] = {}
+        self._network_key: tuple[Any, ...] | None = None
+        self._drawn_size: tuple[int, int] | None = None
 
         self.heading(self.t("nav.relations"), self.t("relations.subtitle"))
         self._build_toolbar()
@@ -154,19 +169,56 @@ class RelationsPage(Page):
     # Data flow
     # ------------------------------------------------------------------
     def on_show(self) -> None:
-        self.refresh()
+        data = self.runtime.characters_network()
+        nodes = list(data.get("nodes") or [])
+        edges = list(data.get("edges") or [])
+        if (
+            self._network_key is not None
+            and self._network_key == self._network_signature(nodes, edges)
+            and self._drawn_size is not None
+            and self._drawn_size == self._canvas_size()
+        ):
+            return
+        self._apply_network(data)
 
     def close(self) -> None:
-        if self._redraw_job is not None:
-            with contextlib.suppress(tk.TclError):
-                self.after_cancel(self._redraw_job)
-            self._redraw_job = None
+        self._cancel_scheduled_redraw()
         super().close()
 
     def refresh(self) -> None:
-        data = self.runtime.characters_network()
+        self._apply_network(self.runtime.characters_network())
+
+    @staticmethod
+    def _network_signature(
+        nodes: list[dict[str, Any]], edges: list[dict[str, Any]]
+    ) -> tuple[Any, ...]:
+        """Fields that affect what the page renders; used to skip unchanged refreshes."""
+        node_key = tuple(
+            (
+                int(node["id"]),
+                str(node.get("name") or ""),
+                str(node.get("role") or ""),
+            )
+            for node in nodes
+        )
+        edge_key = tuple(
+            (
+                int(edge["id"]),
+                int(edge["source_id"]),
+                int(edge["target_id"]),
+                str(edge.get("label") or ""),
+                str(edge.get("detail") or ""),
+                str(edge.get("source_name") or ""),
+                str(edge.get("target_name") or ""),
+            )
+            for edge in edges
+        )
+        return node_key, edge_key
+
+    def _apply_network(self, data: dict[str, Any]) -> None:
         self.nodes = list(data.get("nodes") or [])
         self.edges = list(data.get("edges") or [])
+        self._network_key = self._network_signature(self.nodes, self.edges)
         known = {int(node["id"]) for node in self.nodes}
         if self.selected_node not in known:
             self.selected_node = None
@@ -176,9 +228,7 @@ class RelationsPage(Page):
             self.selected_edge_id = None
         self._normalized_positions = self._layout_normalized()
         self._sync_relations()
-        with contextlib.suppress(tk.TclError):
-            self.update_idletasks()
-        self._redraw()
+        self._redraw_now()
 
     def _sync_relations(self) -> None:
         selected = self.relation_tree.selection()
@@ -212,7 +262,7 @@ class RelationsPage(Page):
         else:
             self.selected_edge_id = None
         self._show_detail()
-        self._redraw()
+        self._schedule_redraw()
 
     def _show_detail(self) -> None:
         selection = self.relation_tree.selection()
@@ -441,9 +491,7 @@ class RelationsPage(Page):
         self.app.set_status(self.t("relations.deleted"))
 
     def _notify_pages(self) -> None:
-        characters = self.app.pages.get("characters")
-        if characters is not None:
-            characters.refresh_list()
+        self.app.pages["characters"].refresh_list()
         writing = self.app.pages.get("writing")
         if writing is not None:
             writing.refresh_characters()
@@ -453,19 +501,6 @@ class RelationsPage(Page):
     # ------------------------------------------------------------------
     def _layout_normalized(self) -> dict[int, tuple[float, float]]:
         ids = [int(node["id"]) for node in self.nodes]
-        count = len(ids)
-        if count == 0:
-            return {}
-        if count == 1:
-            return {ids[0]: (0.5, 0.5)}
-        if not self.edges:
-            return {
-                character_id: (
-                    0.5 + 0.36 * math.cos(2 * math.pi * index / count),
-                    0.5 + 0.36 * math.sin(2 * math.pi * index / count),
-                )
-                for index, character_id in enumerate(ids)
-            }
         known = set(ids)
         pairs: list[tuple[int, int]] = []
         for edge in self.edges:
@@ -473,6 +508,22 @@ class RelationsPage(Page):
             target = int(edge["target_id"])
             if source in known and target in known and source != target:
                 pairs.append((source, target))
+        key = (tuple(ids), tuple(pairs))
+        if key == self._layout_key:
+            return dict(self._layout_cache)
+        result = self._compute_layout(ids, pairs)
+        self._layout_key = key
+        self._layout_cache = result
+        return dict(result)
+
+    def _compute_layout(
+        self, ids: list[int], pairs: list[tuple[int, int]]
+    ) -> dict[int, tuple[float, float]]:
+        count = len(ids)
+        if count == 0:
+            return {}
+        if count == 1:
+            return {ids[0]: (0.5, 0.5)}
         if not pairs:
             return {
                 character_id: (
@@ -546,13 +597,38 @@ class RelationsPage(Page):
             result[character_id] = (nx, ny)
         return result
 
-    def _on_canvas_configure(self, _event: tk.Event | None = None) -> None:
+    def _canvas_size(self) -> tuple[int, int] | None:
+        try:
+            return int(self.canvas.winfo_width()), int(self.canvas.winfo_height())
+        except tk.TclError:
+            return None
+
+    def _cancel_scheduled_redraw(self) -> None:
+        if self._redraw_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(self._redraw_job)
+            self._redraw_job = None
+
+    def _schedule_redraw(self, delay_ms: int = 30) -> None:
         if self._closed:
             return
         if self._redraw_job is not None:
             with contextlib.suppress(tk.TclError):
                 self.after_cancel(self._redraw_job)
-        self._redraw_job = self.after(80, self._scheduled_redraw)
+        self._redraw_job = self.after(delay_ms, self._scheduled_redraw)
+
+    def _redraw_now(self) -> None:
+        self._cancel_scheduled_redraw()
+        self._redraw()
+
+    def _on_canvas_configure(self, _event: tk.Event | None = None) -> None:
+        if self._closed:
+            return
+        if _event is not None:
+            size = (int(_event.width), int(_event.height))
+            if size == self._drawn_size or size[0] < 80 or size[1] < 80:
+                return
+        self._schedule_redraw(30)
 
     def _scheduled_redraw(self) -> None:
         self._redraw_job = None
@@ -568,12 +644,14 @@ class RelationsPage(Page):
         except tk.TclError:
             return
         if width < 80 or height < 80:
+            self._drawn_size = None
             self.node_positions = {}
             if not self.nodes:
                 self._draw_empty(max(width, 400), max(height, 300))
             return
         canvas = self.canvas
         canvas.delete("all")
+        self._drawn_size = (width, height)
         self.node_items = {}
         self.edge_items = {}
         if not self.nodes:
@@ -592,6 +670,16 @@ class RelationsPage(Page):
             for character_id, (nx, ny) in normalized.items()
         }
         self.node_positions = positions
+        # Reserve each node and its caption so edge labels never cover them.
+        occupied: list[tuple[float, float, float, float]] = [
+            (
+                point[0] - SELECTED_RADIUS - 8,
+                point[1] - SELECTED_RADIUS - 8,
+                point[0] + SELECTED_RADIUS + 8,
+                point[1] + SELECTED_RADIUS + 34,
+            )
+            for point in positions.values()
+        ]
         for grid_x in range(20, int(width), 32):
             for grid_y in range(20, int(height), 32):
                 canvas.create_oval(
@@ -658,17 +746,21 @@ class RelationsPage(Page):
                 tags=("edge-label",),
             )
             box = canvas.bbox(text_item)
-            if box:
-                backdrop = canvas.create_rectangle(
-                    box[0] - 2,
-                    box[1] - 1,
-                    box[2] + 2,
-                    box[3] + 1,
-                    fill=COLORS["surface"],
-                    outline="",
-                    tags=("edge-label-bg",),
-                )
-                canvas.tag_lower(backdrop, text_item)
+            if not box:
+                continue
+            padded = (box[0] - 2, box[1] - 1, box[2] + 2, box[3] + 1)
+            if not selected_edge and any(_boxes_overlap(padded, other) for other in occupied):
+                # Dense graphs: drop labels that would collide with a node or another label.
+                canvas.delete(text_item)
+                continue
+            backdrop = canvas.create_rectangle(
+                *padded,
+                fill=COLORS["surface"],
+                outline="",
+                tags=("edge-label-bg",),
+            )
+            canvas.tag_lower(backdrop, text_item)
+            occupied.append(padded)
         for node in self.nodes:
             character_id = int(node["id"])
             point = positions.get(character_id)
@@ -752,12 +844,10 @@ class RelationsPage(Page):
             return
         self.selected_node = character_id
         self.app.set_status(self.t("relations.selected").format(name=str(node.get("name") or "")))
-        self._redraw()
+        self._redraw_now()
 
     def _open_character(self, character_id: int) -> None:
-        characters = self.app.pages.get("characters")
-        if characters is None:
-            return
+        characters = self.app.pages["characters"]
         self.app.show_page("characters")
         characters.refresh_list(character_id)
 

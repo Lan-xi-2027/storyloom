@@ -63,6 +63,14 @@ class NativeRuntime:
     def styles(self) -> list[dict[str, Any]]:
         return [style.model_dump() for style in list_styles(self.config.data_dir)]
 
+    def articles_tree(self, query: str = "") -> list[dict[str, Any]]:
+        """Lightweight article + chapter rows for the native library tree."""
+        return self.articles.list_tree(query)
+
+    def character_briefs(self, query: str = "") -> list[dict[str, Any]]:
+        """Lightweight character rows for native list views."""
+        return self.characters.list_brief(query)
+
     async def write(
         self,
         mode: str,

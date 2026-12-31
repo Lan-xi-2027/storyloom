@@ -10,7 +10,13 @@ from typing import Any
 import httpx
 
 from storyloom.config import LLMConfig
-from storyloom.providers.base import ChatResult, LLMProvider, ToolCall, parse_tool_arguments
+from storyloom.providers.base import (
+    ChatResult,
+    DeltaCallback,
+    LLMProvider,
+    ToolCall,
+    parse_tool_arguments,
+)
 from storyloom.providers.errors import ProviderFailure, check_response, map_network_error
 
 
@@ -217,8 +223,14 @@ class AnthropicProvider(LLMProvider):
         return converted
 
     async def chat_tools(
-        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        on_delta: DeltaCallback | None = None,
     ) -> ChatResult:
+        # Anthropic tool calls stay non-streaming here; the caller emits the final text.
+        del on_delta
         system, converted = self._convert_messages(messages)
         payload: dict[str, Any] = {
             "model": self.config.model,

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
+
+DeltaCallback = Callable[[str], Awaitable[None] | None]
 
 
 @dataclass(slots=True)
@@ -82,12 +84,22 @@ class LLMProvider(ABC):
         raise NotImplementedError
 
     async def chat_tools(
-        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        on_delta: DeltaCallback | None = None,
     ) -> ChatResult:
         """Run one non-streaming completion with tools in OpenAI function-call shape.
 
         Providers implement native tool calling. A provider without tool support
         should raise ``ProviderFailure("response")``.
+
+        ``on_delta`` is optional: a provider that can stream text while still
+        returning tool calls calls it with every text chunk as it arrives (sync or
+        async callable). The concatenated chunks must equal ``ChatResult.content``.
+        Providers without streaming support may ignore the callback and return the
+        full text in ``ChatResult.content``; callers then emit it as one delta.
         """
         raise NotImplementedError
 

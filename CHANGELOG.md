@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
+### Added
+
+- **Character and relationship tools for the creative agent.** `get_character`, `create_character`, `update_character` (partial field updates; an empty string clears a field), `create_relationship`, `update_relationship`, `delete_relationship` (characters resolve by numeric id or a unique exact name/alias), `read_chapter`, and `append_to_article` (extend a body without resending it).
+- **Assistant-driven UI sync.** Successful write tools report a `changed` domain (`articles`, `characters`, `relations`, `prompts`, `images`); the desktop app refreshes the affected pages automatically.
+- **Streaming tool-calling replies.** OpenAI-compatible providers stream assistant text while producing tool calls; the desktop assistant coalesces deltas before rendering. The linked article is previewed in the system prompt (title, chapter titles, opening text) to avoid an extra read round-trip.
+
+### Fixed
+
+- **Character-profile form could not scroll.** Each profile tab now has its own scroll container with a visible scrollbar and mouse-wheel support. The scrollbar stays 12 px wide at 100% / 125% / 150% display scaling — the canvas no longer requests a scaling-dependent width that pushed the scrollbar out, and the ttk scrollbar no longer collapses to 4 px.
+- **Desktop lag.** Article lists use one lightweight two-query tree instead of loading every article body (`1131 ms → 15.6 ms` for a 201-article benchmark; service layer `1636 ms → 24.7 ms`); character lists read only displayed fields; page background tasks poll only while work is pending; agent and writing streams batch tokens before updating text widgets; the relationship graph throttles redraws and caches its force layout.
+- **Page switching:** pages are built on first use instead of all nine being constructed at startup.
+
+### Changed
+
+- **Native UI refresh:** deeper navy sidebar with grouped navigation, brighter violet accent, softer surfaces, 12 px arrow-free scrollbars, a compact model chip in the status bar, and debounced live character search.
+- **Agent limits and context:** up to 12 tool steps per turn (was 8); `list_articles` returns compact rows.
+
 ## [0.6.1] - 2026-12-31
 
 ### Fixed

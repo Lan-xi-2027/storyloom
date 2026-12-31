@@ -468,3 +468,95 @@ def test_native_agent_background_failure_resets_buttons(tmp_path, monkeypatch):
     finally:
         app.close()
         gc.collect()
+
+
+def test_native_agent_batches_deltas_and_syncs_tool_results(tmp_path, monkeypatch):
+    pytest.importorskip("tkinter")
+    app = make_app(tmp_path, monkeypatch)
+    try:
+        root = app.root
+        root.geometry("1200x800+20+20")
+        app.show_page("agent")
+        root.update()
+        page = app.pages["agent"]
+
+        # Consecutive deltas stay buffered until the flush tick or a non-delta event.
+        page._handle_event({"type": "delta", "text": "第一段"})
+        page._handle_event({"type": "delta", "text": "第二段"})
+        assert "第一段第二段" not in transcript_text(page)
+        page._flush_deltas_now()
+        assert "第一段第二段" in transcript_text(page)
+
+        page._handle_event(
+            {
+                "type": "tool_call",
+                "id": "c1",
+                "name": "create_character",
+                "arguments": {"name": "蓝晞", "role": "主角"},
+            }
+        )
+        text = transcript_text(page)
+        assert "create_character" in text
+        assert "name=蓝晞" in text
+
+        calls: list[tuple[str, bool]] = []
+        monkeypatch.setattr(
+            app,
+            "after_agent_tool",
+            lambda name, ok: calls.append((name, ok)),
+            raising=False,
+        )
+        refreshed: list[bool] = []
+        original_refresh = page.refresh_articles
+
+        def tracked_refresh() -> None:
+            refreshed.append(True)
+            original_refresh()
+
+        monkeypatch.setattr(page, "refresh_articles", tracked_refresh)
+        page._handle_event(
+            {
+                "type": "tool_result",
+                "id": "c1",
+                "name": "create_character",
+                "ok": True,
+                "result": {"character": {"id": 7, "name": "蓝晞"}},
+                "changed": "characters",
+            }
+        )
+        assert calls == [("create_character", True)]
+        assert refreshed == []
+        text = transcript_text(page)
+        assert page.t("agent.toolDone") in text
+        assert "#7 蓝晞" in text
+
+        page._handle_event(
+            {
+                "type": "tool_result",
+                "id": "c2",
+                "name": "append_to_article",
+                "ok": True,
+                "result": {"article": {"id": 1, "title": "新标题"}},
+                "changed": "articles",
+            }
+        )
+        assert calls[-1] == ("append_to_article", True)
+        assert refreshed == [True]
+        assert "append_to_article" in transcript_text(page)
+
+        page._handle_event(
+            {
+                "type": "tool_result",
+                "id": "c3",
+                "name": "read_article",
+                "ok": False,
+                "result": {"error": "Article 99 was not found."},
+            }
+        )
+        assert calls[-1] == ("read_article", False)
+        text = transcript_text(page)
+        assert page.t("agent.toolFailed") in text
+        assert "Article 99 was not found." in text
+    finally:
+        app.close()
+        gc.collect()

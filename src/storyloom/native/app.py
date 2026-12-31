@@ -7,6 +7,7 @@ import ctypes
 import sys
 import time
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import messagebox, ttk
 from typing import ClassVar
 
@@ -25,6 +26,19 @@ from .settings import SettingsPage
 from .styles import StylesPage
 from .widgets import COLORS, FONT_FAMILY, NAV_ITEMS, NavButton, Page
 from .writing import WritingPage
+
+
+class _PageRegistry(dict):
+    """Build each page the first time it is used; startup only builds the visible page."""
+
+    def __init__(self, factory: Callable[[str], Page]):
+        super().__init__()
+        self._factory = factory
+
+    def __missing__(self, key: str) -> Page:
+        page = self._factory(key)
+        self[key] = page
+        return page
 
 
 def create_tk_root() -> tk.Tk:
@@ -53,6 +67,22 @@ class NativeApplication:
         "styles": StylesPage,
         "images": ImagesPage,
         "settings": SettingsPage,
+    }
+    _AGENT_TOOL_DOMAINS: ClassVar[dict[str, str]] = {
+        "create_article": "articles",
+        "update_article": "articles",
+        "append_to_article": "articles",
+        "add_chapter": "articles",
+        "update_chapter": "articles",
+        "delete_chapter": "articles",
+        "create_character": "characters",
+        "update_character": "characters",
+        "delete_character": "characters",
+        "create_relationship": "relations",
+        "update_relationship": "relations",
+        "delete_relationship": "relations",
+        "draft_image_prompts": "prompts",
+        "generate_images": "images",
     }
 
     def __init__(self, config: StoryConfig, *, root: tk.Tk | None = None):
@@ -101,19 +131,34 @@ class NativeApplication:
         self._status_dot.pack(side="left", padx=(0, 6))
         status = ttk.Label(status_row, textvariable=self.status, style="Status.TLabel")
         status.pack(side="left")
-        meta = ttk.Label(status_row, textvariable=self._status_meta, style="Status.TLabel")
-        meta.pack(side="right")
+        chip = tk.Frame(
+            status_row,
+            background=COLORS["surface_alt"],
+            highlightthickness=1,
+            highlightbackground=COLORS["line"],
+            padx=9,
+            pady=2,
+        )
+        chip.pack(side="right")
+        meta = ttk.Label(chip, textvariable=self._status_meta, style="Chip.TLabel")
+        meta.pack()
         self.nav_buttons: dict[str, tk.Label] = {}
         self.nav_items: dict[str, NavButton] = {}
-        self.pages: dict[str, Page] = {}
+        self._pending_agent_refresh: set[str] = set()
+        self._agent_refresh_job: str | None = None
+        self.pages: dict[str, Page] = _PageRegistry(self._build_page)
         self.current_page = ""
         self._update_status_meta()
         self._build_navigation()
-        for name, page_class in self.PAGE_CLASSES.items():
-            self.pages[name] = page_class(self.container, self)
         self.show_page("articles")
         self.root.after(100, self.root.focus_force)
         self._bind_shortcuts()
+
+    def _build_page(self, name: str) -> Page:
+        page_class = self.PAGE_CLASSES.get(name)
+        if page_class is None:
+            raise KeyError(name)
+        return page_class(self.container, self)
 
     def _bind_shortcuts(self) -> None:
         self.root.bind("<Control-s>", self._shortcut_save)
@@ -162,7 +207,7 @@ class NativeApplication:
         style.configure("Card.TLabel", background=COLORS["surface"], foreground=COLORS["ink"])
         style.configure(
             "Title.TLabel",
-            font=(family, 22, "bold"),
+            font=(family, 21, "bold"),
             background=COLORS["background"],
             foreground=COLORS["ink"],
         )
@@ -170,7 +215,7 @@ class NativeApplication:
             "Subtitle.TLabel",
             background=COLORS["background"],
             foreground=COLORS["muted"],
-            font=(family, 10),
+            font=(family, 9),
         )
         style.configure(
             "CardTitle.TLabel",
@@ -203,6 +248,12 @@ class NativeApplication:
             font=(family, 9),
         )
         style.configure(
+            "Chip.TLabel",
+            background=COLORS["surface_alt"],
+            foreground=COLORS["muted"],
+            font=(family, 9),
+        )
+        style.configure(
             "Ok.TLabel",
             background=COLORS["surface"],
             foreground=COLORS["success"],
@@ -216,7 +267,7 @@ class NativeApplication:
         )
         style.configure(
             "TButton",
-            padding=(16, 9),
+            padding=(15, 8),
             borderwidth=1,
             bordercolor=COLORS["line_strong"],
             lightcolor=COLORS["surface"],
@@ -244,6 +295,7 @@ class NativeApplication:
             darkcolor=COLORS["accent"],
             borderwidth=0,
             font=(family, 10, "bold"),
+            padding=(16, 8),
         )
         style.map(
             "Accent.TButton",
@@ -289,7 +341,7 @@ class NativeApplication:
             background=COLORS["surface"],
             foreground=COLORS["muted"],
             borderwidth=0,
-            padding=(10, 6),
+            padding=(9, 5),
             lightcolor=COLORS["surface"],
             darkcolor=COLORS["surface"],
             font=(family, 9),
@@ -302,7 +354,7 @@ class NativeApplication:
         style.configure("Compact.TButton", padding=(7, 4))
         style.configure(
             "TEntry",
-            padding=(10, 8),
+            padding=(10, 7),
             borderwidth=1,
             fieldbackground=COLORS["surface"],
             foreground=COLORS["ink"],
@@ -323,7 +375,7 @@ class NativeApplication:
         )
         style.configure(
             "TCombobox",
-            padding=(10, 8),
+            padding=(10, 7),
             fieldbackground=COLORS["surface"],
             foreground=COLORS["ink"],
             arrowcolor=COLORS["muted"],
@@ -344,7 +396,7 @@ class NativeApplication:
         )
         style.configure(
             "TSpinbox",
-            padding=(8, 7),
+            padding=(8, 6),
             fieldbackground=COLORS["surface"],
             foreground=COLORS["ink"],
             arrowcolor=COLORS["muted"],
@@ -357,7 +409,7 @@ class NativeApplication:
         )
         style.configure(
             "Treeview",
-            rowheight=36,
+            rowheight=34,
             font=(family, 10),
             background=COLORS["surface"],
             fieldbackground=COLORS["surface"],
@@ -376,7 +428,7 @@ class NativeApplication:
             foreground=COLORS["muted"],
             relief="flat",
             font=(family, 9, "bold"),
-            padding=(10, 9),
+            padding=(10, 8),
             borderwidth=0,
         )
         style.map("Treeview.Heading", background=[("active", COLORS["surface_alt"])])
@@ -388,7 +440,7 @@ class NativeApplication:
         )
         style.configure(
             "TNotebook.Tab",
-            padding=(18, 9),
+            padding=(17, 9),
             background=COLORS["surface_alt"],
             foreground=COLORS["muted"],
             borderwidth=0,
@@ -455,23 +507,40 @@ class NativeApplication:
         style.configure("TPanedwindow", background=COLORS["background"])
         style.configure("Sash", sashthickness=8, gripcount=0, background=COLORS["background"])
         for orient in ("Vertical", "Horizontal"):
+            scrollbar_style = f"{orient}.TScrollbar"
             style.configure(
-                f"{orient}.TScrollbar",
+                scrollbar_style,
                 background=COLORS["line_strong"],
                 troughcolor=COLORS["surface"],
                 bordercolor=COLORS["surface"],
                 lightcolor=COLORS["line_strong"],
                 darkcolor=COLORS["line_strong"],
                 arrowcolor=COLORS["subtle"],
-                arrowsize=0,
+                arrowsize=12,
                 relief="flat",
                 borderwidth=0,
-                width=11,
+                gripcount=0,
+                width=12,
+            )
+            # A slim arrow-free scrollbar: Tk sizes the clam trough from the arrow
+            # size, so zeroing the arrows collapsed the whole bar to a few pixels.
+            style.layout(
+                scrollbar_style,
+                [
+                    (
+                        f"{orient}.Scrollbar.trough",
+                        {
+                            "sticky": "ns" if orient == "Vertical" else "ew",
+                            "children": [
+                                (f"{orient}.Scrollbar.thumb", {"unit": 1, "sticky": "nswe"})
+                            ],
+                        },
+                    )
+                ],
             )
             style.map(
-                f"{orient}.TScrollbar",
+                scrollbar_style,
                 background=[("pressed", COLORS["accent"]), ("active", COLORS["accent_soft"])],
-                arrowcolor=[("active", COLORS["accent_ink"])],
             )
 
     def _build_navigation(self) -> None:
@@ -510,12 +579,16 @@ class NativeApplication:
             fill="x", pady=(0, 5 if compact else 8)
         )
         for name, icon, key in NAV_ITEMS:
+            if name in {"prompts", "settings"} and not compact:
+                tk.Frame(self.navigation, height=1, background=COLORS["sidebar_line"]).pack(
+                    fill="x", pady=(6, 6), padx=6
+                )
             button = NavButton(
                 self.navigation,
                 icon,
                 self.t(key),
                 lambda selected=name: self.show_page(selected),
-                pady=2 if compact else 7,
+                pady=2 if compact else 6,
             )
             button.pack(fill="x", pady=2)
             self.nav_items[name] = button
@@ -559,12 +632,66 @@ class NativeApplication:
 
     def show_page(self, name: str) -> None:
         if self.current_page:
-            self.pages[self.current_page].pack_forget()
+            previous = self.pages.get(self.current_page)
+            if previous is not None:
+                previous.pack_forget()
         self.current_page = name
-        self.pages[name].pack(fill="both", expand=True)
-        self.pages[name].on_show()
+        page = self.pages[name]
+        page.pack(fill="both", expand=True)
+        page.on_show()
         for item, button in self.nav_items.items():
             button.set_active(item == name)
+
+    # -- assistant-driven refresh ------------------------------------------------
+    def after_agent_tool(self, tool_name: str, ok: bool = True) -> None:
+        """Refresh pages affected by a successful assistant tool call (coalesced)."""
+        if not ok:
+            return
+        domain = self._AGENT_TOOL_DOMAINS.get(str(tool_name))
+        if not domain:
+            return
+        self._pending_agent_refresh.add(domain)
+        if self._agent_refresh_job is None:
+            with contextlib.suppress(tk.TclError):
+                self._agent_refresh_job = self.root.after(80, self._flush_agent_refresh)
+
+    def _flush_agent_refresh(self) -> None:
+        self._agent_refresh_job = None
+        domains = sorted(self._pending_agent_refresh)
+        self._pending_agent_refresh.clear()
+        for domain in domains:
+            self._refresh_domain(domain)
+
+    def _refresh_domain(self, domain: str) -> None:
+        if domain == "articles":
+            page = self.pages.get("articles")
+            if page is not None:
+                page.refresh_list()
+        elif domain == "characters":
+            page = self.pages.get("characters")
+            if page is not None:
+                page.refresh_list()
+                reload_current = getattr(page, "reload_current", None)
+                if callable(reload_current):
+                    reload_current()
+            writing = self.pages.get("writing")
+            if writing is not None:
+                writing.refresh_characters()
+            relations = self.pages.get("relations")
+            if relations is not None:
+                relations.refresh()
+        elif domain == "relations":
+            page = self.pages.get("relations")
+            if page is not None:
+                page.refresh()
+        elif domain == "prompts":
+            page = self.pages.get("prompts")
+            if page is not None:
+                page.refresh_history()
+        elif domain == "images":
+            page = self.pages.get("images")
+            if page is not None:
+                page.refresh()
 
     def set_status(self, text: str) -> None:
         self.status.set(text)
@@ -580,20 +707,24 @@ class NativeApplication:
 
     def apply_config(self, config: StoryConfig) -> None:
         old_runtime = self.runtime
-        for page in self.pages.values():
+        for page in list(self.pages.values()):
             page.close()
             page.destroy()
+        self._pending_agent_refresh.clear()
+        if self._agent_refresh_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.root.after_cancel(self._agent_refresh_job)
+            self._agent_refresh_job = None
         old_runtime.close()
         self.runtime = NativeRuntime(config)
         self.language = language_name(config.app.language)
-        self.pages = {}
+        self.current_page = ""
+        self.pages = _PageRegistry(self._build_page)
         for widget in self.navigation.winfo_children():
             widget.destroy()
         self.nav_buttons = {}
         self.nav_items = {}
         self._build_navigation()
-        for name, page_class in self.PAGE_CLASSES.items():
-            self.pages[name] = page_class(self.container, self)
         self._update_status_meta()
         self.show_page("articles")
 
@@ -606,9 +737,15 @@ class NativeApplication:
         self._status_meta.set(self.t("status.model").format(model=model))
 
     def refresh_data(self) -> None:
-        self.pages["articles"].refresh_list()
-        self.pages["prompts"].refresh_history()
-        self.pages["images"].refresh()
+        articles = self.pages.get("articles")
+        if articles is not None:
+            articles.refresh_list()
+        prompts = self.pages.get("prompts")
+        if prompts is not None:
+            prompts.refresh_history()
+        images = self.pages.get("images")
+        if images is not None:
+            images.refresh()
         characters = self.pages.get("characters")
         if characters is not None:
             characters.refresh_list()
@@ -629,7 +766,11 @@ class NativeApplication:
         if getattr(self, "_closed", False):
             return
         self._closed = True
-        for page in self.pages.values():
+        if self._agent_refresh_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.root.after_cancel(self._agent_refresh_job)
+            self._agent_refresh_job = None
+        for page in list(self.pages.values()):
             page.close()
         try:
             self.runtime.close()

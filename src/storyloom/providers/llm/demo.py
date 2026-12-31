@@ -7,7 +7,7 @@ import json
 from collections.abc import AsyncIterator
 from typing import Any
 
-from storyloom.providers.base import ChatResult, LLMProvider, ToolCall
+from storyloom.providers.base import ChatResult, DeltaCallback, LLMProvider, ToolCall
 
 
 def _tool_result(messages: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -82,9 +82,14 @@ class DemoLLMProvider(LLMProvider):
         return json.loads(result)
 
     async def chat_tools(
-        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        on_delta: DeltaCallback | None = None,
     ) -> ChatResult:
         """Deterministic offline agent: prose request → article → prompts → render."""
+        del on_delta
         last = messages[-1] if messages else {}
         role = last.get("role")
         if role == "user":

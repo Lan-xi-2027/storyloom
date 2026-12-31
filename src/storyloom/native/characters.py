@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import contextlib
 import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Any
 
-from .widgets import COLORS, Card, Page, get_text, section_title, set_text, text_widget
+from .widgets import (
+    COLORS,
+    Card,
+    Page,
+    ScrollableFrame,
+    get_text,
+    section_title,
+    set_text,
+    text_widget,
+)
 
 TEXT_FIELDS = (
     "summary",
@@ -25,6 +35,7 @@ class CharactersPage(Page):
     def _build(self) -> None:
         self.current: dict[str, Any] | None = None
         self.characters: dict[str, dict[str, Any]] = {}
+        self._search_job: str | None = None
         self.heading(self.t("nav.characters"), self.t("characters.subtitle"))
 
         toolbar = tk.Frame(self, background=COLORS["background"])
@@ -73,7 +84,11 @@ class CharactersPage(Page):
         self.count_label.pack(side="right")
         self.search = ttk.Entry(left, width=18)
         self.search.pack(fill="x", pady=(10, 10))
-        self.search.bind("<Return>", lambda _event: self.refresh_list())
+        self.search.bind("<Return>", self._search_now)
+        self.search.bind("<KeyRelease>", self._queue_search)
+        ttk.Label(
+            left, text=self.t("characters.hint"), style="CardMuted.TLabel", wraplength=240
+        ).pack(side="bottom", anchor="w", pady=(10, 0))
         tree_frame = tk.Frame(left, background=COLORS["surface"])
         tree_frame.pack(fill="both", expand=True)
         scrollbar = ttk.Scrollbar(tree_frame, orient="vertical")
@@ -84,36 +99,42 @@ class CharactersPage(Page):
         scrollbar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.select_character)
-        ttk.Label(
-            left, text=self.t("characters.hint"), style="CardMuted.TLabel", wraplength=240
-        ).pack(anchor="w", pady=(10, 0))
 
         tabs = ttk.Notebook(right)
         tabs.pack(fill="both", expand=True)
-        basics = tk.Frame(tabs, background=COLORS["surface"])
-        look = tk.Frame(tabs, background=COLORS["surface"])
-        story = tk.Frame(tabs, background=COLORS["surface"])
-        tabs.add(basics, text=self.t("characters.tabBasics"))
-        tabs.add(look, text=self.t("characters.tabLook"))
-        tabs.add(story, text=self.t("characters.tabStory"))
+        self.tabs = tabs
+        self.form_scrolls: list[ScrollableFrame] = []
+        tab_bodies: list[tk.Frame] = []
+        for label_key in ("characters.tabBasics", "characters.tabLook", "characters.tabStory"):
+            tab = tk.Frame(tabs, background=COLORS["surface"])
+            tabs.add(tab, text=self.t(label_key))
+            scroll = ScrollableFrame(tab, background=COLORS["surface"])
+            scroll.pack(fill="both", expand=True)
+            self.form_scrolls.append(scroll)
+            tab_bodies.append(scroll.inner)
+        tabs.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+        basics, look, story = tab_bodies
 
         self.fields: dict[str, tk.Text] = {}
         lines = tk.Frame(basics, background=COLORS["surface"])
-        lines.pack(fill="x")
+        lines.pack(fill="x", padx=(0, 8))
         self.name = self._line(lines, "characters.name")
         self.aliases = self._line(lines, "characters.aliases")
         self.role = self._line(lines, "characters.role")
         self.age = self._line(lines, "characters.age")
         self.gender = self._line(lines, "characters.gender")
-        self._text_into(basics, "characters.summary", "summary", height=3)
-        self._text_into(basics, "characters.voice", "voice", height=2)
-        self._text_into(basics, "characters.catchphrases", "catchphrases", height=2)
-        self._text_into(look, "characters.appearance", "appearance", height=6)
-        self._text_into(look, "characters.personality", "personality", height=6)
-        self._text_into(story, "characters.background", "background", height=4)
-        self._text_into(story, "characters.relationships", "relationships", height=3)
-        self._text_into(story, "characters.notes", "notes", height=2)
+        self._text_into(basics, "characters.summary", "summary", height=4)
+        self._text_into(basics, "characters.voice", "voice", height=3)
+        self._text_into(basics, "characters.catchphrases", "catchphrases", height=3)
+        self._text_into(look, "characters.appearance", "appearance", height=7)
+        self._text_into(look, "characters.personality", "personality", height=7)
+        self._text_into(story, "characters.background", "background", height=6)
+        self._text_into(story, "characters.relationships", "relationships", height=5)
+        self._text_into(story, "characters.notes", "notes", height=4)
+        for body in (basics, look, story):
+            tk.Frame(body, height=14, background=COLORS["surface"]).pack(fill="x")
         self.refresh_list()
+        self.after_idle(self._refresh_scrollregions)
 
     def _line(self, parent: tk.Frame, key: str) -> ttk.Entry:
         row = tk.Frame(parent, background=COLORS["surface"])
@@ -125,21 +146,57 @@ class CharactersPage(Page):
 
     def _text_into(self, parent: tk.Frame, label_key: str, field: str, *, height: int) -> None:
         holder = tk.Frame(parent, background=COLORS["surface"])
-        holder.pack(fill="both", expand=True, pady=5)
+        holder.pack(fill="x", expand=False, pady=5, padx=(0, 8))
         ttk.Label(holder, text=self.t(label_key), style="CardLabel.TLabel").pack(
             anchor="w", pady=(0, 4)
         )
         widget = text_widget(holder, height=height)
-        widget.pack(fill="both", expand=True)
+        widget.pack(fill="x", expand=False)
         self.fields[field] = widget
+
+    def _on_tab_changed(self, _event: tk.Event | None = None) -> None:
+        index = -1
+        with contextlib.suppress(tk.TclError):
+            index = self.tabs.index(self.tabs.select())
+        if 0 <= index < len(self.form_scrolls):
+            self.form_scrolls[index].refresh()
+
+    def _refresh_scrollregions(self) -> None:
+        for scroll in self.form_scrolls:
+            scroll.refresh()
+
+    def _search_now(self, _event: tk.Event | None = None) -> str:
+        self._cancel_search_job()
+        self.refresh_list()
+        return "break"
+
+    def _queue_search(self, event: tk.Event | None = None) -> None:
+        if event is not None and event.keysym in {"Return", "Escape", "Tab", "Up", "Down"}:
+            return
+        self._cancel_search_job()
+        with contextlib.suppress(tk.TclError):
+            self._search_job = self.after(220, self._search_now)
+
+    def _cancel_search_job(self) -> None:
+        if self._search_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(self._search_job)
+            self._search_job = None
 
     def on_show(self) -> None:
         self.refresh_list()
+        self._refresh_scrollregions()
+
+    def _rows(self, query: str) -> list[dict[str, Any]]:
+        lister = getattr(self.runtime, "character_briefs", None)
+        if callable(lister):
+            return list(lister(query))
+        return list(self.runtime.characters.list(query))
 
     def refresh_list(self, select_id: int | None = None) -> None:
         self.tree.delete(*self.tree.get_children())
         self.characters = {}
-        for character in self.runtime.characters.list(self.search.get().strip()):
+        for character in self._rows(self.search.get().strip()):
             node = str(character["id"])
             self.characters[node] = character
             role = character.get("role") or ""
@@ -151,6 +208,18 @@ class CharactersPage(Page):
         if select_id is not None and self.tree.exists(str(select_id)):
             self.tree.selection_set(str(select_id))
             self.tree.see(str(select_id))
+
+    def reload_current(self) -> None:
+        """Reload the open form when its stored profile changed elsewhere."""
+        if not self.current:
+            return
+        updated = self.runtime.characters.get(int(self.current["id"]))
+        if updated and updated != self.current:
+            self.load(updated)
+
+    def close(self) -> None:
+        self._cancel_search_job()
+        super().close()
 
     def select_character(self, _event: tk.Event | None = None) -> None:
         selection = self.tree.selection()

@@ -6,34 +6,35 @@ import contextlib
 import queue
 import threading
 import tkinter as tk
+import weakref
 from collections.abc import Callable
 from tkinter import ttk
-from typing import Any
+from typing import Any, ClassVar
 
 FONT_FAMILY = "Microsoft YaHei UI"
 
 COLORS = {
-    "background": "#f3f4fb",
+    "background": "#f2f3f9",
     "surface": "#ffffff",
-    "surface_alt": "#f7f8fe",
-    "surface_soft": "#eef1fa",
-    "sidebar": "#12142a",
-    "sidebar_hover": "#1c1f40",
-    "sidebar_active": "#282c5c",
-    "sidebar_text": "#d6d9ee",
-    "sidebar_muted": "#8b91b4",
-    "sidebar_line": "#242746",
-    "ink": "#171a33",
-    "muted": "#616882",
-    "subtle": "#99a0b7",
-    "accent": "#5b5bd6",
-    "accent_hover": "#4b4bc6",
-    "accent_pressed": "#3f3fb2",
-    "accent_soft": "#ecebff",
-    "accent_ink": "#3b3bb4",
-    "line": "#e5e8f2",
-    "line_strong": "#cdd3e4",
-    "card_shadow": "#e1e5f1",
+    "surface_alt": "#f7f8fd",
+    "surface_soft": "#eef0f8",
+    "sidebar": "#14152b",
+    "sidebar_hover": "#1e2042",
+    "sidebar_active": "#2c2f66",
+    "sidebar_text": "#d9dcf0",
+    "sidebar_muted": "#8e94ba",
+    "sidebar_line": "#262a4e",
+    "ink": "#191c36",
+    "muted": "#5d6482",
+    "subtle": "#969db8",
+    "accent": "#5a58d6",
+    "accent_hover": "#4a48c6",
+    "accent_pressed": "#3e3cb4",
+    "accent_soft": "#eeedff",
+    "accent_ink": "#3a37b8",
+    "line": "#e4e7f1",
+    "line_strong": "#ccd2e3",
+    "card_shadow": "#e2e6f2",
     "danger": "#d24747",
     "danger_hover": "#b93a3a",
     "danger_soft": "#fdeeee",
@@ -41,8 +42,8 @@ COLORS = {
     "success_soft": "#e8f7ef",
     "warning": "#b45309",
     "warning_soft": "#fef3e2",
-    "selection": "#e2e0ff",
-    "selection_ink": "#2d2d94",
+    "selection": "#e3e0ff",
+    "selection_ink": "#2c2a95",
 }
 
 NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
@@ -136,38 +137,134 @@ def section_title(parent: tk.Misc, text: str) -> tk.Frame:
 
 
 class ScrollableFrame(tk.Frame):
-    """Vertical scroll container; place content inside ``inner``."""
+    """Vertical scroll container; place content inside ``inner``.
 
-    def __init__(self, parent: tk.Misc):
-        super().__init__(parent, background=COLORS["background"])
-        self.canvas = tk.Canvas(self, background=COLORS["background"], highlightthickness=0, bd=0)
+    One shared mouse-wheel router serves every live instance, so pages that
+    create their own scroll containers never unbind each other's wheel events.
+    """
+
+    _live: ClassVar[weakref.WeakSet] = weakref.WeakSet()
+    _roots: ClassVar[weakref.WeakSet] = weakref.WeakSet()
+    _OWN_WHEEL_CLASSES: ClassVar[frozenset[str]] = frozenset({"Text", "Listbox", "Treeview"})
+
+    def __init__(self, parent: tk.Misc, *, background: str | None = None):
+        self.background = background or COLORS["background"]
+        super().__init__(parent, background=self.background)
+        # Keep the requested canvas width tiny: Tk's default 10c request grows with
+        # display scaling and would otherwise push the scrollbar out of the frame.
+        self.canvas = tk.Canvas(
+            self,
+            width=1,
+            height=1,
+            background=self.background,
+            highlightthickness=0,
+            bd=0,
+            yscrollincrement=24,
+        )
         self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
-        self.inner = tk.Frame(self.canvas, background=COLORS["background"])
+        self.inner = tk.Frame(self.canvas, background=self.background)
         self._window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
-        self.canvas.pack(side="left", fill="both", expand=True)
         self.scrollbar.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
         self.inner.bind("<Configure>", self._on_inner_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
-        self.bind_all("<MouseWheel>", self._on_wheel)
+        self.canvas.bind("<MouseWheel>", self._on_canvas_wheel, add="+")
+        ScrollableFrame._live.add(self)
+        self._register_wheel_router()
+        self.bind("<Destroy>", self._on_destroy, add="+")
 
+    # -- wheel router -----------------------------------------------------------
+    def _register_wheel_router(self) -> None:
+        with contextlib.suppress(tk.TclError):
+            root = self._root()
+            if root in ScrollableFrame._roots:
+                return
+            ScrollableFrame._roots.add(root)
+            root.bind_all("<MouseWheel>", ScrollableFrame._route_wheel, add="+")
+            root.bind_all("<Button-4>", ScrollableFrame._route_linux_wheel, add="+")
+            root.bind_all("<Button-5>", ScrollableFrame._route_linux_wheel, add="+")
+
+    @staticmethod
+    def _containing_frame(widget: tk.Misc | None) -> ScrollableFrame | None:
+        node: tk.Misc | None = widget
+        while node is not None:
+            if isinstance(node, ScrollableFrame):
+                return node
+            node = getattr(node, "master", None)
+        return None
+
+    @staticmethod
+    def _route_wheel(event: tk.Event) -> str | None:
+        target = ScrollableFrame._pointer_target(event)
+        frame = ScrollableFrame._containing_frame(target)
+        if frame is None or frame._owns_wheel(target):
+            return None
+        return frame.scroll_wheel(event.delta)
+
+    @staticmethod
+    def _route_linux_wheel(event: tk.Event) -> str | None:
+        target = ScrollableFrame._pointer_target(event)
+        frame = ScrollableFrame._containing_frame(target)
+        if frame is None or frame._owns_wheel(target):
+            return None
+        return frame.scroll_wheel(120 if event.num == 4 else -120)
+
+    @staticmethod
+    def _pointer_target(event: tk.Event) -> tk.Misc | None:
+        try:
+            target = event.widget.winfo_containing(event.x_root, event.y_root)
+        except (tk.TclError, AttributeError, KeyError):
+            target = None
+        return target if target is not None else event.widget
+
+    @staticmethod
+    def _owns_wheel(target: tk.Misc | None) -> bool:
+        """Return True when the widget scrolls itself (text, list, tree)."""
+        try:
+            return target is not None and target.winfo_class() in ScrollableFrame._OWN_WHEEL_CLASSES
+        except tk.TclError:
+            return False
+
+    def scroll_wheel(self, delta: int) -> str | None:
+        try:
+            steps = int(-delta / 120)
+        except (TypeError, ValueError):
+            steps = 0
+        if steps == 0:
+            return None
+        if self.inner.winfo_reqheight() <= self.canvas.winfo_height():
+            return None
+        self.canvas.yview_scroll(steps * 2, "units")
+        return "break"
+
+    def _on_canvas_wheel(self, event: tk.Event) -> str | None:
+        return self.scroll_wheel(event.delta)
+
+    # -- geometry ----------------------------------------------------------------
     def _on_inner_configure(self, _event: tk.Event | None = None) -> None:
-        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        self.refresh()
 
     def _on_canvas_configure(self, event: tk.Event) -> None:
         self.canvas.itemconfigure(self._window, width=event.width)
+        self.refresh()
 
-    def _on_wheel(self, event: tk.Event) -> None:
-        widget = self.winfo_containing(event.x_root, event.y_root)
-        if widget is None or not str(widget).startswith(str(self)):
-            return
-        if self.inner.winfo_height() <= self.canvas.winfo_height():
-            return
-        self.canvas.yview_scroll(int(-event.delta / 120), "units")
+    def refresh(self) -> None:
+        """Recompute the scrollable region after content or size changes."""
+        with contextlib.suppress(tk.TclError):
+            width = self.canvas.winfo_width() or self.inner.winfo_reqwidth()
+            height = max(self.inner.winfo_reqheight(), self.canvas.winfo_height())
+            self.canvas.configure(scrollregion=(0, 0, width, height))
+
+    def scroll_to_top(self) -> None:
+        with contextlib.suppress(tk.TclError):
+            self.canvas.yview_moveto(0)
+
+    def _on_destroy(self, _event: tk.Event | None = None) -> None:
+        ScrollableFrame._live.discard(self)
 
     def destroy(self) -> None:
-        with contextlib.suppress(tk.TclError):
-            self.unbind_all("<MouseWheel>")
+        ScrollableFrame._live.discard(self)
         super().destroy()
 
 
@@ -264,6 +361,7 @@ class Page(ttk.Frame):
         self._events: queue.Queue[tuple[Callable[..., None], tuple[Any, ...]]] = queue.Queue()
         self._closed = False
         self._after_id: str | None = None
+        self._pending_tasks = 0
         self._build()
 
     def t(self, key: str) -> str:
@@ -274,13 +372,13 @@ class Page(ttk.Frame):
 
     def heading(self, title: str, subtitle: str) -> None:
         header = tk.Frame(self, background=COLORS["background"])
-        header.pack(fill="x", pady=(0, 20))
+        header.pack(fill="x", pady=(0, 18))
         strip = tk.Frame(header, background=COLORS["accent"], width=4)
         strip.pack(side="left", fill="y", padx=(0, 14))
         texts = tk.Frame(header, background=COLORS["background"])
         texts.pack(side="left", fill="x", expand=True)
         ttk.Label(texts, text=title, style="Title.TLabel").pack(anchor="w")
-        ttk.Label(texts, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(3, 0))
+        ttk.Label(texts, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(4, 0))
 
     def run_background(
         self,
@@ -291,6 +389,7 @@ class Page(ttk.Frame):
     ) -> None:
         if busy:
             self.app.set_status(self.t("common.working"))
+        self._pending_tasks += 1
 
         def worker() -> None:
             try:
@@ -302,20 +401,44 @@ class Page(ttk.Frame):
             finally:
                 if busy:
                     self._events.put((self.app.set_status, (self.t("common.ready"),)))
+                self._pending_tasks = max(0, self._pending_tasks - 1)
 
         threading.Thread(target=worker, name="storyloom-native-task", daemon=True).start()
-        self._after_id = self.after(60, self._drain)
+        self._ensure_drain()
+
+    def post(self, callback: Callable[..., None], *arguments: Any) -> None:
+        """Queue a callable for the Tk thread without starting a new worker."""
+        self._events.put((callback, arguments))
+        self._ensure_drain()
+
+    def _ensure_drain(self, delay: int = 40) -> None:
+        if self._closed or self._after_id is not None:
+            return
+        with contextlib.suppress(tk.TclError):
+            self._after_id = self.after(delay, self._drain)
 
     def _drain(self) -> None:
+        self._after_id = None
         if self._closed:
             return
+        processed = 0
         try:
-            while True:
+            # Bound each batch so a flood of streamed tokens cannot starve input.
+            while processed < 400:
                 callback, arguments = self._events.get_nowait()
-                callback(*arguments)
+                processed += 1
+                try:
+                    callback(*arguments)
+                except Exception as exc:  # keep the pump alive after a UI error
+                    with contextlib.suppress(Exception):
+                        self.app.show_error(str(exc))
         except queue.Empty:
             pass
-        self._after_id = self.after(60, self._drain)
+        if self._closed:
+            return
+        if self._pending_tasks > 0 or not self._events.empty():
+            with contextlib.suppress(tk.TclError):
+                self._after_id = self.after(40, self._drain)
 
     def on_show(self) -> None:
         pass

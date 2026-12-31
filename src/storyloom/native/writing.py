@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
 import tkinter as tk
 from tkinter import simpledialog, ttk
@@ -21,6 +22,8 @@ from .widgets import (
     text_widget,
 )
 
+TOKEN_FLUSH_MS = 50
+
 
 class WritingPage(Page):
     def _build(self) -> None:
@@ -28,6 +31,8 @@ class WritingPage(Page):
         self.cancel_event = threading.Event()
         self.generating = False
         self.characters: list[dict[str, Any]] = []
+        self._pending_tokens: list[str] = []
+        self._flush_job: str | None = None
         self.heading(self.t("nav.writing"), self.t("writing.subtitle"))
 
         controls = Card(self, padding=14)
@@ -199,6 +204,8 @@ class WritingPage(Page):
         profiles = self.selected_characters(instruction)
         self.cancel_event.clear()
         self.generating = True
+        self._cancel_flush()
+        self._pending_tokens.clear()
         set_text(self.output, "")
         self.generate_button.state(["disabled"])
         self.stop_button.state(["!disabled"])
@@ -217,6 +224,7 @@ class WritingPage(Page):
             asyncio.run(collect())
 
         def done(_result: Any) -> None:
+            self._flush_tokens()
             self.generating = False
             self.generate_button.state(["!disabled"])
             self.stop_button.state(["disabled"])
@@ -229,7 +237,29 @@ class WritingPage(Page):
         self.run_background(work, done, busy=False)
 
     def _append_token(self, token: str) -> None:
-        self.output.insert("end", token)
+        self._pending_tokens.append(token)
+        if self._flush_job is None and not self._closed:
+            self._flush_job = self.after(TOKEN_FLUSH_MS, self._scheduled_flush)
+
+    def _scheduled_flush(self) -> None:
+        self._flush_job = None
+        self._flush_tokens()
+
+    def _cancel_flush(self) -> None:
+        if self._flush_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(self._flush_job)
+            self._flush_job = None
+
+    def _flush_tokens(self) -> None:
+        self._cancel_flush()
+        if not self._pending_tokens:
+            return
+        chunk = "".join(self._pending_tokens)
+        self._pending_tokens.clear()
+        if self._closed:
+            return
+        self.output.insert("end", chunk)
         self.output.see("end")
 
     def stop(self) -> None:
@@ -257,4 +287,6 @@ class WritingPage(Page):
 
     def close(self) -> None:
         self.cancel_event.set()
+        self._cancel_flush()
+        self._pending_tokens.clear()
         super().close()

@@ -47,6 +47,14 @@ def test_agent_session_routes_and_streaming(tmp_path):
         assert "delta" in names
         assert names[-1] == "done"
         assert all(data["ok"] for name, data in events if name == "tool_result")
+        changed = {
+            data["name"]: data.get("changed") for name, data in events if name == "tool_result"
+        }
+        assert changed["list_articles"] is None
+        assert changed["read_article"] is None
+        assert changed["list_style_templates"] is None
+        assert changed["draft_image_prompts"] == "prompts"
+        assert changed["generate_images"] == "images"
         image_event = next(
             data
             for name, data in events

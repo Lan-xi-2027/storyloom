@@ -104,17 +104,15 @@ class ArticlesPage(Page):
     def refresh_list(self, select_id: int | None = None) -> None:
         self.tree.delete(*self.tree.get_children())
         query = self.search.get().strip()
-        count = 0
-        for article in self.runtime.articles.list(query):
+        articles = self.runtime.articles_tree(query)
+        for article in articles:
             node = f"article:{article['id']}"
             self.tree.insert("", "end", node, text=article["title"])
-            count += 1
-            full = self.runtime.articles.get(article["id"])
-            for chapter in full["chapters"] if full else []:
+            for chapter in article["chapters"]:
                 self.tree.insert(
                     node, "end", f"chapter:{chapter['id']}", text=f"  {chapter['title']}"
                 )
-        self.count_label.configure(text=self.t("library.count").format(count=count))
+        self.count_label.configure(text=self.t("library.count").format(count=len(articles)))
         if select_id:
             node = f"article:{select_id}"
             if self.tree.exists(node):

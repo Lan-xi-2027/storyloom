@@ -251,3 +251,149 @@ def test_demo_chat_tools_chain_and_plain_reply():
     assert characters.tool_calls[0].name == "list_characters"
     search = asyncio.run(provider.chat_tools([{"role": "user", "content": "帮我搜索一下"}], TOOLS))
     assert search.tool_calls[0].name == "search_articles"
+
+
+def test_openai_chat_tools_streaming_parses_text_and_tool_fragments():
+    seen = {}
+
+    def handler(request):
+        seen["payload"] = json.loads(request.content)
+        events = [
+            {"choices": [{"delta": {"content": "Let "}}]},
+            {"choices": [{"delta": {"content": "me read."}}]},
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "read_article",
+                                        "arguments": '{"article_id":',
+                                    },
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            {
+                "choices": [
+                    {"delta": {"tool_calls": [{"index": 0, "function": {"arguments": " 3}"}}]}}
+                ]
+            },
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 1,
+                                    "id": "call_2",
+                                    "type": "function",
+                                    "function": {"name": "list_articles", "arguments": "{}"},
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        ]
+        body = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+        body += "data: [DONE]\n\n"
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+    provider = openai_provider(handler)
+    deltas: list[str] = []
+
+    async def scenario():
+        async def on_delta(chunk: str) -> None:
+            deltas.append(chunk)
+
+        return await provider.chat_tools(
+            [{"role": "user", "content": "read"}], TOOLS, on_delta=on_delta
+        )
+
+    result = asyncio.run(scenario())
+    assert seen["payload"]["stream"] is True
+    assert seen["payload"]["tools"] == TOOLS
+    assert deltas == ["Let ", "me read."]
+    assert result.content == "".join(deltas)
+    assert [call.name for call in result.tool_calls] == ["read_article", "list_articles"]
+    assert result.tool_calls[0].id == "call_1"
+    assert result.tool_calls[0].arguments == {"article_id": 3}
+    assert result.tool_calls[1].id == "call_2"
+    assert result.tool_calls[1].arguments == {}
+
+
+def test_openai_chat_tools_streaming_sync_callback_and_json_fallback():
+    def sse(request):
+        return httpx.Response(
+            200,
+            text='data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n',
+            headers={"content-type": "text/event-stream"},
+        )
+
+    chunks: list[str] = []
+    result = asyncio.run(openai_provider(sse).chat_tools([], [], on_delta=chunks.append))
+    assert chunks == ["hi"]
+    assert result.content == "hi"
+    assert result.tool_calls == []
+
+    def plain_json(request):
+        assert json.loads(request.content)["stream"] is True
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "plain"}}]},
+            headers={"content-type": "application/json"},
+        )
+
+    chunks = []
+    result = asyncio.run(openai_provider(plain_json).chat_tools([], TOOLS, on_delta=chunks.append))
+    assert chunks == ["plain"]
+    assert result.content == "plain"
+
+
+def test_openai_chat_tools_streaming_error_mapping():
+    provider = openai_provider(lambda request: httpx.Response(429, text="slow down"))
+
+    async def scenario():
+        await provider.chat_tools(
+            [{"role": "user", "content": "hi"}], TOOLS, on_delta=lambda chunk: None
+        )
+
+    with pytest.raises(ProviderFailure) as error:
+        asyncio.run(scenario())
+    assert error.value.kind == "rate_limit"
+
+
+def test_demo_and_anthropic_chat_tools_accept_optional_on_delta(monkeypatch):
+    chunks: list[str] = []
+    demo = DemoLLMProvider()
+    result = asyncio.run(
+        demo.chat_tools([{"role": "user", "content": "你好"}], TOOLS, on_delta=chunks.append)
+    )
+    assert result.tool_calls == []
+    assert "StoryLoom" in result.content
+
+    def handler(request):
+        return httpx.Response(200, json={"content": [{"type": "text", "text": "Sure."}]})
+
+    original = httpx.AsyncClient
+
+    def factory(**kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return original(**kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", factory)
+    provider = AnthropicProvider(
+        LLMConfig(provider="anthropic", base_url="http://local", model="generic-claude")
+    )
+    result = asyncio.run(
+        provider.chat_tools([{"role": "user", "content": "hi"}], TOOLS, on_delta=lambda chunk: None)
+    )
+    assert result.content == "Sure."
+    assert result.tool_calls == []

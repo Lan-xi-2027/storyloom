@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import threading
 import tkinter as tk
@@ -21,6 +22,7 @@ from .widgets import (
 )
 
 SUMMARY_LIMIT = 280
+DELTA_FLUSH_MS = 50
 
 
 def _truncate(value: Any, limit: int = SUMMARY_LIMIT) -> str:
@@ -41,6 +43,29 @@ def _json_summary(value: Any) -> str:
     return _truncate(rendered)
 
 
+def _args_summary(arguments: Any) -> str:
+    """Compact key=value rendering of tool arguments for the transcript card."""
+    if arguments in (None, "", {}, []):
+        return ""
+    if isinstance(arguments, dict):
+        parts: list[str] = []
+        for key, value in arguments.items():
+            if isinstance(value, str):
+                collapsed = " ".join(value.split())
+                rendered = _truncate(collapsed, 120)
+                if not rendered or " " in rendered or any(ch in rendered for ch in ",;={}[]"):
+                    rendered = f'"{rendered}"'
+                parts.append(f"{key}={rendered}")
+            else:
+                try:
+                    rendered = json.dumps(value, ensure_ascii=False)
+                except (TypeError, ValueError):
+                    rendered = str(value)
+                parts.append(f"{key}={_truncate(rendered, 120)}")
+        return _truncate(" · ".join(parts), SUMMARY_LIMIT)
+    return _json_summary(arguments)
+
+
 class AgentPage(Page):
     def _build(self) -> None:
         self.sessions: list[dict[str, Any]] = []
@@ -50,6 +75,8 @@ class AgentPage(Page):
         self.cancel_event = threading.Event()
         self._has_messages = False
         self._assistant_started = False
+        self._delta_chunks: list[str] = []
+        self._delta_after_id: str | None = None
         self.heading(self.t("agent.title"), self.t("agent.subtitle"))
 
         body = tk.Frame(self, background=COLORS["background"])
@@ -210,10 +237,46 @@ class AgentPage(Page):
         self.transcript.see("end")
 
     def _clear_transcript(self) -> None:
+        self._reset_deltas()
         self.transcript.configure(state="normal")
         self.transcript.delete("1.0", "end")
         self.transcript.configure(state="disabled")
         self._has_messages = False
+
+    def _reset_deltas(self) -> None:
+        if self._delta_after_id is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(self._delta_after_id)
+            self._delta_after_id = None
+        self._delta_chunks.clear()
+
+    def _append_delta(self, text: str) -> None:
+        """Buffer streamed text and flush it in one insert (keeps Tk responsive)."""
+        if not text:
+            return
+        if not self._assistant_started:
+            self._append(f"{self.t('agent.assistant')}\n", "label-assistant")
+            self._assistant_started = True
+        self._has_messages = True
+        self._delta_chunks.append(text)
+        if self._delta_after_id is None:
+            self._delta_after_id = self.after(DELTA_FLUSH_MS, self._flush_deltas)
+
+    def _flush_deltas(self) -> None:
+        self._delta_after_id = None
+        if self._closed or not self._delta_chunks:
+            self._delta_chunks.clear()
+            return
+        text = "".join(self._delta_chunks)
+        self._delta_chunks.clear()
+        self._append(text, "body")
+
+    def _flush_deltas_now(self) -> None:
+        if self._delta_after_id is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(self._delta_after_id)
+            self._delta_after_id = None
+        self._flush_deltas()
 
     def _show_empty_state(self) -> None:
         self._clear_transcript()
@@ -244,19 +307,34 @@ class AgentPage(Page):
         self._has_messages = True
 
     def _append_tool_call(self, name: str, arguments: Any) -> None:
-        self._append(f"{self.t('agent.toolCall').format(name=name)}\n", "tool")
-        summary = _json_summary(arguments)
+        self._append(f"▸ {self.t('agent.toolCall').format(name=name)}\n", "tool")
+        summary = _args_summary(arguments)
         if summary:
             self._append(f"  {self.t('agent.toolArgs')}: {summary}\n", "tool")
         self._assistant_started = False
 
     def _result_summary(self, ok: bool, result: Any) -> str:
         if isinstance(result, dict):
+            if not ok:
+                error = result.get("error")
+                if error:
+                    return _truncate(error)
             images = result.get("images")
             if isinstance(images, list) and images:
                 return self.t("agent.imagesGenerated").format(count=len(images))
-            if not ok and result.get("error"):
-                return _truncate(result["error"])
+            relationship = result.get("relationship")
+            if isinstance(relationship, dict):
+                edge = (
+                    f"{relationship.get('source_name', '')} → "
+                    f"{relationship.get('target_name', '')} · {relationship.get('label', '')}"
+                ).strip(" ·→")
+                prefix = f"#{relationship.get('id', '?')} "
+                return _truncate(prefix + edge)
+            for key in ("character", "article", "chapter"):
+                payload = result.get(key)
+                if isinstance(payload, dict):
+                    title = payload.get("title") or payload.get("name", "")
+                    return _truncate(f"#{payload.get('id', '?')} {title}")
         if not ok and isinstance(result, str):
             return _truncate(result)
         return _json_summary(result)
@@ -309,21 +387,16 @@ class AgentPage(Page):
             return
         kind = event.get("type")
         if kind == "delta":
-            text = str(event.get("text") or "")
-            if text:
-                if not self._assistant_started:
-                    self._append(f"{self.t('agent.assistant')}\n", "label-assistant")
-                    self._assistant_started = True
-                self._append(text, "body")
-                self._has_messages = True
-        elif kind == "tool_call":
+            self._append_delta(str(event.get("text") or ""))
+            return
+        self._flush_deltas_now()
+        if kind == "tool_call":
             self._append_tool_call(str(event.get("name") or ""), event.get("arguments"))
         elif kind == "tool_result":
-            self._append_tool_result(
-                str(event.get("name") or ""),
-                bool(event.get("ok", True)),
-                event.get("result"),
-            )
+            name = str(event.get("name") or "")
+            ok = bool(event.get("ok", True))
+            self._append_tool_result(name, ok, event.get("result"))
+            self._notify_tool_change(name, ok, event.get("changed"))
         elif kind == "error":
             message = str(event.get("message") or "").strip()
             self._append(f"{self.t('agent.error')}: {message}\n", "error")
@@ -331,6 +404,16 @@ class AgentPage(Page):
         elif kind == "cancelled":
             self._append(f"{self.t('agent.cancelled')}\n", "muted")
             self._assistant_started = False
+
+    def _notify_tool_change(self, name: str, ok: bool, changed: Any = None) -> None:
+        """Refresh data the tool just changed and let the app sync affected pages."""
+        if changed == "articles":
+            self.refresh_articles()
+        callback = getattr(self.app, "after_agent_tool", None)
+        if callback is None:
+            return
+        with contextlib.suppress(Exception):
+            callback(name, ok)
 
     def _article_id(self) -> int | None:
         index = self.article_picker.current()
@@ -443,6 +526,7 @@ class AgentPage(Page):
         self.refresh_sessions()
 
     def _finish(self) -> None:
+        self._flush_deltas_now()
         self.generating = False
         self.send_button.state(["!disabled"])
         self.stop_button.state(["disabled"])
@@ -477,6 +561,7 @@ class AgentPage(Page):
         self.app.set_status(self.t("common.working"))
         if not self._has_messages:
             self._clear_transcript()
+        self._reset_deltas()
         self._assistant_started = False
         self._append_user(text)
 
@@ -514,5 +599,6 @@ class AgentPage(Page):
         self.refresh_sessions()
 
     def close(self) -> None:
+        self._reset_deltas()
         self.cancel_event.set()
         super().close()

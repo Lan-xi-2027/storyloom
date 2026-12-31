@@ -2,47 +2,81 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import inspect
 import json
+import re
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from storyloom.config import StoryConfig
 from storyloom.db import Database, utcnow
 from storyloom.promptlab.styles import get_style, list_styles
-from storyloom.providers.base import LLMProvider
+from storyloom.providers.base import ChatResult, LLMProvider
 from storyloom.providers.llm.registry import create_llm
 from storyloom.services.articles import ArticleService
-from storyloom.services.characters import CharacterService
+from storyloom.services.characters import (
+    CHARACTER_FIELDS,
+    FIELD_LIMITS,
+    RELATION_DETAIL_LIMIT,
+    RELATION_LABEL_LIMIT,
+    CharacterService,
+)
 from storyloom.services.images import ImageService
 from storyloom.services.promptlab import PromptService, generate_scenes
 from storyloom.services.web_search import search_nicknames
 
-MAX_AGENT_STEPS = 8
+MAX_AGENT_STEPS = 12
 MAX_HISTORY_MESSAGES = 60
 MAX_TOOL_MESSAGE_CHARS = 16_000
 MAX_ARTICLE_CHARS = 24_000
 MAX_CHAPTER_CHARS = 12_000
+ARTICLE_CONTEXT_CHARS = 1200
+LIST_EXCERPT_CHARS = 160
+MAX_CHAPTER_TITLES = 20
 SUPPORTED_SIZES = {(1024, 1024), (832, 1216), (1216, 832)}
+_ALIAS_SPLIT = re.compile("[,;\uff0c\u3001\uff1b]+")
+
+# Tools that mutate stored data, mapped to the UI domain that must refresh after a success.
+TOOL_CHANGED_DOMAINS: dict[str, str] = {
+    "create_article": "articles",
+    "update_article": "articles",
+    "append_to_article": "articles",
+    "add_chapter": "articles",
+    "update_chapter": "articles",
+    "create_character": "characters",
+    "update_character": "characters",
+    "create_relationship": "relations",
+    "update_relationship": "relations",
+    "delete_relationship": "relations",
+    "draft_image_prompts": "prompts",
+    "generate_images": "images",
+}
 
 SYSTEM_PROMPT = """You are StoryLoom's creative agent, embedded in a local-first writing \
 studio. You help the user write, revise, organize, and illustrate articles.
 
 How to work:
-- Use the tools to read the real articles, chapters, character profiles, relationships, and \
-style templates before referencing them. Never invent content you have not read.
-- When writing or revising, preserve the user's language, tone, and formatting conventions, and \
-keep character names, aliases, and relationships consistent with the stored profiles.
-- When asked for illustrations, choose a fitting style template, call draft_image_prompts on the \
-relevant passage, review the prompt items, then call generate_images to render them. Report the \
-image IDs and where to find them. If no image backend is configured, explain that and still \
-deliver the prompts.
-- Write tools change the user's library. Use them only when the user's request implies it, and \
-summarize exactly what changed (article or chapter IDs and titles).
-- Keep tool arguments small and targeted. Quote only the passages you need.
-- Use web_search only when online facts, names, or references are needed.
-- Reply in the user's language. Keep the final reply concise and useful; use Markdown when it helps.
-- If a tool fails, explain the error briefly and continue when possible."""
+- Read before you write. Use the read/list/get tools to load the real articles, chapters, \
+character profiles, relationships, and style templates. Never invent content or facts you have \
+not read.
+- The linked-article context in this prompt is only a preview. Call read_article or read_chapter \
+when you need exact full text for editing; call append_to_article to extend a body without \
+resending it.
+- Profiles and relationships: get_character returns a full profile; create_character adds one; \
+update_character changes only the fields you send (send "" to clear a field); the relationship \
+tools create, relabel, or delete edges. Names resolve only on a unique exact name or alias; \
+otherwise pass the numeric id.
+- Write tools change the user's library. Use them only when the request implies it, and after \
+each write report exactly what changed (action plus ids, names, and titles). The app refreshes \
+its pages automatically; never tell the user to refresh.
+- Illustrations: choose a style with list_style_templates, call draft_image_prompts on the \
+relevant passage, review the items, then call generate_images and report image IDs and where to \
+find them. If no image backend is configured, say so and still deliver the prompts.
+- Use web_search only when outside facts, names, or references are needed.
+- Reply in the user's language, concise and useful; use Markdown when it helps. If a tool fails, \
+explain the error briefly and continue when possible."""
 
 
 def _schema(
@@ -67,16 +101,43 @@ def _schema(
 
 _INT = {"type": "integer"}
 _STR = {"type": "string"}
+_REF = {"type": ["integer", "string"]}
+
+_CHARACTER_FIELD_HINTS: dict[str, str] = {
+    "name": "Full name.",
+    "aliases": "Other names/nicknames, comma-separated.",
+    "role": "Identity, occupation and role in the story.",
+    "age": "Age or age range.",
+    "gender": "Gender.",
+    "summary": "Short overall introduction.",
+    "appearance": "Hair, eyes, build, clothing, accessories.",
+    "personality": "Traits, habits, values, likes and dislikes.",
+    "background": "Past, family, experiences and current situation.",
+    "relationships": "Free-text relationship notes toward other characters.",
+    "voice": "Speaking style, tone and vocabulary.",
+    "catchphrases": "Habitual phrases and representative lines.",
+    "notes": "Skills, possessions, secrets and other important facts.",
+}
+
+
+def _character_properties(*, include_name: bool) -> dict[str, Any]:
+    return {
+        field: {**_STR, "description": _CHARACTER_FIELD_HINTS[field]}
+        for field in CHARACTER_FIELDS
+        if include_name or field != "name"
+    }
+
 
 TOOL_SCHEMAS: list[dict[str, Any]] = [
     _schema(
         "list_articles",
-        "List the most recently updated articles in the library, optionally filtered by a query.",
+        "List recently updated articles (id, title, format, chapter count, short excerpt). "
+        "Use it to find article ids; it does not return full bodies.",
         {"query": {**_STR, "description": "Optional title/content substring filter."}},
     ),
     _schema(
         "search_articles",
-        "Search articles by title or content and return a short list of matches.",
+        "Search articles by title or content and return compact matches (id, title, excerpt).",
         {
             "query": {**_STR, "description": "Text to search for."},
             "limit": {**_INT, "description": "Maximum results (1-20, default 8)."},
@@ -85,9 +146,16 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
     ),
     _schema(
         "read_article",
-        "Read one article with its chapters. Always read before rewriting or continuing it.",
+        "Read one article: its body (may be truncated) plus every chapter. Read before rewriting.",
         {"article_id": {**_INT, "description": "Article ID from list_articles."}},
         ["article_id"],
+    ),
+    _schema(
+        "read_chapter",
+        "Read one chapter's content by chapter_id. Use it instead of read_article when only one "
+        "chapter is needed.",
+        {"chapter_id": {**_INT, "description": "Chapter ID from read_article or add_chapter."}},
+        ["chapter_id"],
     ),
     _schema(
         "create_article",
@@ -107,6 +175,16 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
             "content": {**_STR, "description": "New full content (optional)."},
         },
         ["article_id"],
+    ),
+    _schema(
+        "append_to_article",
+        "Append new text to the end of an article body (a paragraph break is added when needed). "
+        "Use this to continue or extend an article instead of resending its full content.",
+        {
+            "article_id": {**_INT, "description": "Article ID."},
+            "text": {**_STR, "description": "Text to append (Markdown allowed)."},
+        },
+        ["article_id", "text"],
     ),
     _schema(
         "add_chapter",
@@ -130,12 +208,77 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
     ),
     _schema(
         "list_characters",
-        "List stored character profiles, optionally filtered by a query.",
+        "List stored character profiles (id, name, aliases, role, short summary), optionally "
+        "filtered by a query. Use get_character for the full profile.",
         {"query": {**_STR, "description": "Optional name/alias/role/summary filter."}},
     ),
     _schema(
+        "get_character",
+        "Read one character's complete profile (all fields). Locate by id, or by a unique exact "
+        "name/alias. Call this before editing a profile.",
+        {
+            "id": {**_INT, "description": "Character id (preferred)."},
+            "name": {**_STR, "description": "Exact character name or alias (when id is omitted)."},
+        },
+    ),
+    _schema(
+        "create_character",
+        "Create a new character profile. Only name is required; fill every field the request "
+        "supports (unknown field names are rejected).",
+        _character_properties(include_name=True),
+        ["name"],
+    ),
+    _schema(
+        "update_character",
+        'Partially update a character profile: only the fields you send change, and "" clears a '
+        "field. Locate by id, or by name/alias when id is omitted; with an id, name renames it.",
+        {
+            "id": {**_INT, "description": "Character id (preferred locator)."},
+            "name": {**_STR, "description": "Locator when id is omitted; with id, the new name."},
+            "character_name": {
+                **_STR,
+                "description": "Exact name/alias locator (alternative to id).",
+            },
+            **_character_properties(include_name=False),
+        },
+    ),
+    _schema(
         "get_character_network",
-        "Return the character relationship network: nodes (characters) and labeled edges.",
+        "Return the relationship network: nodes (characters) and labeled edges with edge ids.",
+    ),
+    _schema(
+        "create_relationship",
+        "Create a labeled directed relation (source -> target) between two characters; each "
+        "endpoint is a character id or a unique exact name/alias.",
+        {
+            "source": {**_REF, "description": "Source character id or unique name/alias."},
+            "target": {**_REF, "description": "Target character id or unique name/alias."},
+            "label": {**_STR, "description": "Short relation label, e.g. '双胞胎妹妹'."},
+            "detail": {**_STR, "description": "Optional short evidence or description."},
+        },
+        ["source", "target", "label"],
+    ),
+    _schema(
+        "update_relationship",
+        "Change an existing relationship's label and/or detail. Get the id from "
+        "get_character_network.",
+        {
+            "relationship_id": {**_INT, "description": "Relationship (edge) id."},
+            "label": {**_STR, "description": "New short label (optional)."},
+            "detail": {**_STR, "description": 'New short detail; "" clears it (optional).'},
+        },
+        ["relationship_id"],
+    ),
+    _schema(
+        "delete_relationship",
+        "Delete a relationship by relationship_id, or by source+target (+ optional label) when "
+        "the id is unknown.",
+        {
+            "relationship_id": {**_INT, "description": "Relationship (edge) id."},
+            "source": {**_REF, "description": "Source character id or unique name/alias."},
+            "target": {**_REF, "description": "Target character id or unique name/alias."},
+            "label": {**_STR, "description": "Optional label to disambiguate."},
+        },
     ),
     _schema(
         "list_style_templates",
@@ -239,6 +382,12 @@ def _clip(text: str, limit: int) -> str:
     return text[:limit] + "\n…[truncated]"
 
 
+def _truncate(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1] + "…"
+
+
 def _clip_article(article: dict[str, Any]) -> dict[str, Any]:
     content = str(article.get("content") or "")
     chapters = []
@@ -283,6 +432,50 @@ def _chapter_brief(chapter: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _character_brief(character: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": int(character["id"]),
+        "name": character.get("name", ""),
+        "aliases": character.get("aliases", ""),
+        "role": character.get("role", ""),
+        "updated_at": character.get("updated_at", ""),
+    }
+
+
+def _character_full(character: dict[str, Any]) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "id": int(character["id"]),
+        "article_id": character.get("article_id"),
+    }
+    for field in CHARACTER_FIELDS:
+        record[field] = str(character.get(field) or "")
+    record["source"] = str(character.get("source") or "")
+    record["created_at"] = character.get("created_at", "")
+    record["updated_at"] = character.get("updated_at", "")
+    return record
+
+
+def _relation_summary(relation: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": int(relation["id"]),
+        "source_id": int(relation["source_id"]),
+        "target_id": int(relation["target_id"]),
+        "source_name": relation.get("source_name", ""),
+        "target_name": relation.get("target_name", ""),
+        "label": relation.get("label", ""),
+        "detail": relation.get("detail", ""),
+        "updated_at": relation.get("updated_at", ""),
+    }
+
+
+def _first_value(args: dict[str, Any], *keys: str) -> Any:
+    for key in keys:
+        value = args.get(key)
+        if value is not None:
+            return value
+    return None
+
+
 class AgentToolbox:
     """Local operations the creative agent can invoke through tool calls."""
 
@@ -305,15 +498,39 @@ class AgentToolbox:
             result = await result
         return result
 
+    def _compact_articles(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        counts = {
+            int(row["article_id"]): int(row["total"])
+            for row in self.database.fetch_all(
+                "SELECT article_id, COUNT(*) AS total FROM chapters GROUP BY article_id"
+            )
+        }
+        compact: list[dict[str, Any]] = []
+        for row in rows:
+            excerpt = " ".join(str(row.get("excerpt") or "").split())
+            compact.append(
+                {
+                    "id": int(row["id"]),
+                    "title": row["title"],
+                    "format": row.get("format") or "markdown",
+                    "updated_at": row.get("updated_at", ""),
+                    "chapter_count": counts.get(int(row["id"]), 0),
+                    "excerpt": _truncate(excerpt, LIST_EXCERPT_CHARS),
+                }
+            )
+        return compact
+
     def tool_list_articles(self, args: dict[str, Any]) -> dict[str, Any]:
         query = str(args.get("query") or "").strip()[:200]
-        return {"articles": self.articles.list(query)}
+        return {"articles": self._compact_articles(self.articles.list(query))}
 
     def tool_search_articles(self, args: dict[str, Any]) -> dict[str, Any]:
         query = _required_str(args, "query", max_length=200)
         limit = _optional_int(args, "limit") or 8
         limit = max(1, min(limit, 20))
-        return {"articles": self.articles.list(query)[:limit]}
+        return {"articles": self._compact_articles(self.articles.list(query)[:limit])}
 
     def tool_read_article(self, args: dict[str, Any]) -> dict[str, Any]:
         article_id = _required_int(args, "article_id")
@@ -321,6 +538,24 @@ class AgentToolbox:
         if article is None:
             raise ValueError(f"Article {article_id} was not found.")
         return {"article": _clip_article(article)}
+
+    def tool_read_chapter(self, args: dict[str, Any]) -> dict[str, Any]:
+        chapter_id = _required_int(args, "chapter_id")
+        chapter = self.database.fetch_one("SELECT * FROM chapters WHERE id = ?", (chapter_id,))
+        if chapter is None:
+            raise ValueError(f"Chapter {chapter_id} was not found.")
+        content = str(chapter.get("content") or "")
+        return {
+            "chapter": {
+                "id": int(chapter["id"]),
+                "article_id": int(chapter["article_id"]),
+                "title": chapter["title"],
+                "position": chapter["position"],
+                "content": _clip(content, MAX_CHAPTER_CHARS),
+                "truncated": len(content) > MAX_CHAPTER_CHARS,
+                "updated_at": chapter.get("updated_at", ""),
+            }
+        }
 
     def tool_create_article(self, args: dict[str, Any]) -> dict[str, Any]:
         title = _required_str(args, "title", max_length=300)
@@ -344,6 +579,35 @@ class AgentToolbox:
         if updated is None:
             raise ValueError(f"Article {article_id} was not found.")
         return {"article": _article_brief(updated)}
+
+    def tool_append_to_article(self, args: dict[str, Any]) -> dict[str, Any]:
+        article_id = _required_int(args, "article_id")
+        raw_text = _first_value(args, "text", "content")
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            raise ValueError("Missing required argument 'text'.")
+        text = raw_text.strip()
+        if len(text) > 5_000_000:
+            raise ValueError("'text' is too long (limit 5000000 characters).")
+        article = self.articles.get(article_id)
+        if article is None:
+            raise ValueError(f"Article {article_id} was not found.")
+        existing = str(article.get("content") or "")
+        if not existing.strip():
+            combined = text
+        elif existing.endswith("\n\n"):
+            combined = existing + text
+        elif existing.endswith("\n"):
+            combined = existing + "\n" + text
+        else:
+            combined = existing + "\n\n" + text
+        updated = self.articles.update(article_id, None, combined)
+        if updated is None:  # pragma: no cover - located above
+            raise ValueError(f"Article {article_id} was not found.")
+        return {
+            "article": _article_brief(updated),
+            "appended_chars": len(text),
+            "total_chars": len(combined),
+        }
 
     def tool_add_chapter(self, args: dict[str, Any]) -> dict[str, Any]:
         article_id = _required_int(args, "article_id")
@@ -373,13 +637,246 @@ class AgentToolbox:
 
     def tool_list_characters(self, args: dict[str, Any]) -> dict[str, Any]:
         query = str(args.get("query") or "").strip()[:200]
-        fields = ("id", "name", "aliases", "role", "summary", "personality", "appearance")
         characters = self.characters.list(query)[:50]
         return {
             "characters": [
-                {key: character.get(key, "") for key in fields} for character in characters
+                {
+                    "id": int(character["id"]),
+                    "name": character.get("name", ""),
+                    "aliases": character.get("aliases", ""),
+                    "role": character.get("role", ""),
+                    "summary": _truncate(
+                        " ".join(str(character.get("summary") or "").split()), 240
+                    ),
+                }
+                for character in characters
             ]
         }
+
+    def _match_characters(self, key: str) -> list[dict[str, Any]]:
+        target = key.strip().casefold()
+        if not target:
+            return []
+        matches: list[dict[str, Any]] = []
+        for row in self.database.fetch_all("SELECT * FROM characters ORDER BY id"):
+            if str(row.get("name") or "").strip().casefold() == target:
+                matches.append(row)
+                continue
+            aliases = {
+                token.strip().casefold()
+                for token in _ALIAS_SPLIT.split(str(row.get("aliases") or ""))
+                if token.strip()
+            }
+            if target in aliases:
+                matches.append(row)
+        return matches
+
+    def _find_character(self, field: str, value: Any) -> dict[str, Any]:
+        """Resolve a character reference: integer id, numeric string id, or unique name/alias."""
+        if value is None or isinstance(value, bool):
+            raise ValueError(f"Missing required argument '{field}'.")
+        if isinstance(value, int):
+            row = self.characters.get(value)
+            if row is None:
+                raise ValueError(f"'{field}': character {value} was not found.")
+            return row
+        if not isinstance(value, str):
+            raise ValueError(f"'{field}' must be a character id or a character name.")
+        text = value.strip()
+        if not text:
+            raise ValueError(f"Missing required argument '{field}'.")
+        matches = self._match_characters(text)
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            listed = ", ".join(f"{row['name']} (#{row['id']})" for row in matches[:6])
+            raise ValueError(
+                f"'{field}': '{text}' matches multiple characters: {listed}. "
+                "Use the character id instead."
+            )
+        if text.isdigit():
+            row = self.characters.get(int(text))
+            if row is not None:
+                return row
+        raise ValueError(
+            f"'{field}': character '{text}' was not found. "
+            "Call list_characters or get_character_network to see names and ids."
+        )
+
+    def _character_fields(self, args: dict[str, Any], *, skip: set[str]) -> dict[str, str]:
+        fields: dict[str, str] = {}
+        for key, value in args.items():
+            if key in skip:
+                continue
+            if key not in FIELD_LIMITS:
+                raise ValueError(
+                    f"Unknown character field '{key}'. Allowed fields: "
+                    + ", ".join(CHARACTER_FIELDS)
+                    + "."
+                )
+            if not isinstance(value, str):
+                raise ValueError(f"Field '{key}' must be a string.")
+            text = value.strip()
+            if len(text) > FIELD_LIMITS[key]:
+                raise ValueError(
+                    f"Field '{key}' is too long (limit {FIELD_LIMITS[key]} characters)."
+                )
+            fields[key] = text
+        return fields
+
+    def tool_get_character(self, args: dict[str, Any]) -> dict[str, Any]:
+        raw_id = _first_value(args, "id", "character_id")
+        raw_name = _first_value(args, "name", "character_name")
+        if raw_id is not None and raw_name is not None:
+            raise ValueError("Provide 'id' or 'name', not both.")
+        if raw_id is not None:
+            character = self._find_character("id", _as_int(raw_id, "id"))
+        elif raw_name is not None:
+            character = self._find_character("name", raw_name)
+        else:
+            raise ValueError("Provide 'id' or 'name' to locate the character.")
+        return {"character": _character_full(character)}
+
+    def tool_create_character(self, args: dict[str, Any]) -> dict[str, Any]:
+        fields = self._character_fields(args, skip=set())
+        if not fields.get("name"):
+            raise ValueError("Missing required argument 'name'.")
+        record = self.characters.create(fields)
+        return {"character": _character_brief(record)}
+
+    def tool_update_character(self, args: dict[str, Any]) -> dict[str, Any]:
+        raw_id = _first_value(args, "id", "character_id")
+        locator = args.get("character_name")
+        skip = {"id", "character_id", "character_name"}
+        name_is_field = True
+        if raw_id is not None:
+            if locator is not None:
+                raise ValueError("Provide either 'id' or 'character_name', not both.")
+            character = self._find_character("id", _as_int(raw_id, "id"))
+        elif locator is not None:
+            character = self._find_character("character_name", locator)
+        elif args.get("name") is not None:
+            character = self._find_character("name", args["name"])
+            name_is_field = False
+        else:
+            raise ValueError(
+                "Provide 'id' or 'name' (or 'character_name') to locate the character."
+            )
+        if not name_is_field:
+            skip.add("name")
+        updates = self._character_fields(args, skip=skip)
+        if not updates:
+            raise ValueError(
+                "Provide at least one field to update: " + ", ".join(CHARACTER_FIELDS) + "."
+            )
+        if "name" in updates and not updates["name"]:
+            raise ValueError("'name' must not be empty; clear other fields with an empty string.")
+        updated = self.characters.update(int(character["id"]), updates)
+        if updated is None:  # pragma: no cover - located above
+            raise ValueError(f"Character {character['id']} was not found.")
+        return {"character": _character_brief(updated), "updated_fields": sorted(updates)}
+
+    def tool_create_relationship(self, args: dict[str, Any]) -> dict[str, Any]:
+        label = _required_str(args, "label", max_length=RELATION_LABEL_LIMIT)
+        detail = (_optional_text(args, "detail", max_length=RELATION_DETAIL_LIMIT) or "").strip()
+        source = self._find_character("source", args.get("source"))
+        target = self._find_character("target", args.get("target"))
+        relation = self.characters.create_relation(
+            {
+                "source_id": int(source["id"]),
+                "target_id": int(target["id"]),
+                "label": label,
+                "detail": detail,
+            }
+        )
+        return {"relationship": _relation_summary(relation)}
+
+    def tool_update_relationship(self, args: dict[str, Any]) -> dict[str, Any]:
+        if any(args.get(key) is not None for key in ("source", "target", "source_id", "target_id")):
+            raise ValueError(
+                "Changing relationship endpoints is not supported; delete the relationship and "
+                "create a new one."
+            )
+        raw_relation_id = _first_value(args, "relationship_id", "id")
+        if raw_relation_id is None:
+            raise ValueError("Missing required argument 'relationship_id'.")
+        relation_id = _as_int(raw_relation_id, "relationship_id")
+        data: dict[str, str] = {}
+        if args.get("label") is not None:
+            label = args.get("label")
+            if not isinstance(label, str) or not label.strip():
+                raise ValueError("'label' must be a non-empty string.")
+            text = label.strip()
+            if len(text) > RELATION_LABEL_LIMIT:
+                raise ValueError(f"'label' is too long (limit {RELATION_LABEL_LIMIT} characters).")
+            data["label"] = text
+        if args.get("detail") is not None:
+            detail = args.get("detail")
+            if not isinstance(detail, str):
+                raise ValueError("'detail' must be a string.")
+            text = detail.strip()
+            if len(text) > RELATION_DETAIL_LIMIT:
+                raise ValueError(
+                    f"'detail' is too long (limit {RELATION_DETAIL_LIMIT} characters)."
+                )
+            data["detail"] = text
+        if not data:
+            raise ValueError("Provide 'label' and/or 'detail' to update.")
+        relation = self.characters.update_relation(relation_id, data)
+        if relation is None:
+            raise ValueError(f"Relationship {relation_id} was not found.")
+        return {"relationship": _relation_summary(relation)}
+
+    def tool_delete_relationship(self, args: dict[str, Any]) -> dict[str, Any]:
+        raw_id = _first_value(args, "relationship_id", "id")
+        if raw_id is not None:
+            relation_id = _as_int(raw_id, "relationship_id")
+            existing = self.characters.get_relation(relation_id)
+            if existing is None:
+                raise ValueError(f"Relationship {relation_id} was not found.")
+            self.characters.delete_relation(relation_id)
+            return {"deleted": True, "relationship": _relation_summary(existing)}
+        if args.get("source") is None or args.get("target") is None:
+            raise ValueError("Provide 'relationship_id', or both 'source' and 'target'.")
+        source = self._find_character("source", args.get("source"))
+        target = self._find_character("target", args.get("target"))
+        label = _optional_str(args, "label")
+        label_key = label.strip().casefold() if label and label.strip() else None
+        source_id = int(source["id"])
+        target_id = int(target["id"])
+        edges = self.characters.list_relations()
+        matches = [
+            edge
+            for edge in edges
+            if int(edge["source_id"]) == source_id
+            and int(edge["target_id"]) == target_id
+            and (label_key is None or str(edge.get("label") or "").strip().casefold() == label_key)
+        ]
+        if not matches:
+            reverse = [
+                edge
+                for edge in edges
+                if int(edge["source_id"]) == target_id and int(edge["target_id"]) == source_id
+            ]
+            if reverse:
+                listed = ", ".join(f"#{edge['id']} ({edge['label']})" for edge in reverse[:6])
+                raise ValueError(
+                    f"No relationship from '{source['name']}' to '{target['name']}'. "
+                    f"A reverse relationship exists: {listed}. Swap source/target or pass "
+                    "relationship_id."
+                )
+            raise ValueError(
+                f"No relationship from '{source['name']}' to '{target['name']}' was found. "
+                "Call get_character_network to see the edges and their labels."
+            )
+        if len(matches) > 1:
+            listed = ", ".join(f"#{edge['id']} ({edge['label']})" for edge in matches[:6])
+            raise ValueError(
+                f"Multiple relationships match: {listed}. Pass relationship_id instead."
+            )
+        edge = matches[0]
+        self.characters.delete_relation(int(edge["id"]))
+        return {"deleted": True, "relationship": _relation_summary(edge)}
 
     def tool_get_character_network(self, args: dict[str, Any]) -> dict[str, Any]:
         del args
@@ -541,6 +1038,71 @@ def _tool_message_text(result: Any) -> str:
     return text
 
 
+def _article_context(article: dict[str, Any]) -> str:
+    """Build the lightweight linked-article block injected into the system prompt."""
+    lines = [
+        "",
+        "",
+        f'Linked article: #{article["id"]} "{article["title"]}" '
+        f"(format: {article.get('format') or 'markdown'}).",
+    ]
+    chapters = article.get("chapters") or []
+    if chapters:
+        described = "; ".join(
+            f"{int(chapter.get('position') or 0) + 1}. {chapter.get('title') or 'Untitled'} "
+            f"[chapter_id={chapter['id']}]"
+            for chapter in chapters[:MAX_CHAPTER_TITLES]
+        )
+        suffix = "" if len(chapters) <= MAX_CHAPTER_TITLES else f"; … {len(chapters)} total"
+        lines.append(f"Chapters: {described}{suffix}")
+    body = str(article.get("content") or "").strip()
+    if body:
+        lines.append(f"Body preview: {_truncate(body, ARTICLE_CONTEXT_CHARS)}")
+    elif chapters:
+        first = chapters[0]
+        chapter_body = str(first.get("content") or "").strip()
+        if chapter_body:
+            lines.append(
+                f"Chapter 1 preview [chapter_id={first['id']}]: "
+                f"{_truncate(chapter_body, ARTICLE_CONTEXT_CHARS)}"
+            )
+    lines.append(
+        "The preview is truncated and may be stale after a write; call read_article or "
+        "read_chapter when you need the exact full text, and use append_to_article to extend "
+        "the body without resending it."
+    )
+    return "\n".join(lines)
+
+
+def _supports_delta(provider: LLMProvider) -> bool:
+    """Whether the provider's chat_tools accepts the optional on_delta callback."""
+    try:
+        parameters = inspect.signature(provider.chat_tools).parameters
+    except (TypeError, ValueError):
+        return False
+    if "on_delta" in parameters:
+        return True
+    return any(parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters.values())
+
+
+def _reconcile_reply_text(reply_text: str, streamed_text: str) -> tuple[str, str]:
+    """Return the authoritative reply text and any not-yet-streamed remainder to emit."""
+    if not streamed_text:
+        return reply_text, reply_text
+    if not reply_text or streamed_text.startswith(reply_text):
+        return streamed_text, ""
+    if reply_text.startswith(streamed_text):
+        return reply_text, reply_text[len(streamed_text) :]
+    return streamed_text, ""
+
+
+def tool_changed_domain(name: str, ok: bool = True) -> str | None:
+    """Return the UI refresh domain for a successful write tool, else None."""
+    if not ok:
+        return None
+    return TOOL_CHANGED_DOMAINS.get(name)
+
+
 class AgentService:
     """Persist agent conversations and run the tool-calling loop."""
 
@@ -648,12 +1210,32 @@ class AgentService:
         if article_id is not None:
             article = ArticleService(self.db).get(int(article_id))
             if article:
-                prompt += (
-                    f"\n\nCurrent article context: article #{article['id']} — "
-                    f'"{article["title"]}". Call read_article to load its full content before '
-                    "editing or illustrating it."
-                )
+                prompt += _article_context(article)
         return prompt
+
+    def _start_tool_turn(
+        self,
+        provider: LLMProvider,
+        messages: list[dict[str, Any]],
+    ) -> tuple[asyncio.Queue[tuple[str, Any]], asyncio.Task[None]]:
+        """Run provider.chat_tools in a task, forwarding streamed text chunks through a queue."""
+        queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+
+        async def on_delta(chunk: str) -> None:
+            if chunk:
+                queue.put_nowait(("delta", chunk))
+
+        async def runner() -> None:
+            try:
+                result = await provider.chat_tools(messages, TOOL_SCHEMAS, on_delta=on_delta)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                queue.put_nowait(("error", exc))
+            else:
+                queue.put_nowait(("result", result))
+
+        return queue, asyncio.create_task(runner())
 
     def _llm_messages(self, session: dict[str, Any]) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = [
@@ -775,8 +1357,42 @@ class AgentService:
             if should_cancel is not None and should_cancel():
                 yield {"type": "cancelled"}
                 return
-            reply = await provider.chat_tools(messages, TOOL_SCHEMAS)
-            reply_text = reply.content or ""
+            streamed_parts: list[str] = []
+            reply: ChatResult | None = None
+            if _supports_delta(provider):
+                queue, task = self._start_tool_turn(provider, messages)
+                try:
+                    while True:
+                        try:
+                            kind, payload = await asyncio.wait_for(queue.get(), timeout=0.25)
+                        except TimeoutError:
+                            if should_cancel is not None and should_cancel():
+                                yield {"type": "cancelled"}
+                                return
+                            continue
+                        if kind == "delta":
+                            if should_cancel is not None and should_cancel():
+                                yield {"type": "cancelled"}
+                                return
+                            streamed_parts.append(str(payload))
+                            yield {"type": "delta", "text": str(payload)}
+                            continue
+                        if kind == "error":
+                            raise payload
+                        reply = payload
+                        break
+                finally:
+                    if not task.done():
+                        task.cancel()
+                        with contextlib.suppress(asyncio.CancelledError, Exception):
+                            await task
+            else:
+                reply = await provider.chat_tools(messages, TOOL_SCHEMAS)
+            if reply is None:  # pragma: no cover - defensive
+                raise RuntimeError("The provider returned no reply.")
+            reply_text, tail = _reconcile_reply_text(reply.content or "", "".join(streamed_parts))
+            if tail:
+                yield {"type": "delta", "text": tail}
             calls = reply.tool_calls or []
             if not reply_text and not calls:
                 self._touch(session_id)
@@ -786,8 +1402,6 @@ class AgentService:
                 {"id": call.id, "name": call.name, "arguments": call.arguments} for call in calls
             ]
             self._save_assistant(session_id, reply_text, call_payload)
-            if reply_text:
-                yield {"type": "delta", "text": reply_text}
             if not calls:
                 self._touch(session_id)
                 yield {"type": "done"}
@@ -826,13 +1440,17 @@ class AgentService:
                     result = {"error": str(exc)[:2000]}
                     ok = False
                 self._save_tool(session_id, call.id, call.name, call.arguments, result, ok)
-                yield {
+                event: dict[str, Any] = {
                     "type": "tool_result",
                     "id": call.id,
                     "name": call.name,
                     "ok": ok,
                     "result": result,
                 }
+                changed = tool_changed_domain(call.name, ok)
+                if changed is not None:
+                    event["changed"] = changed
+                yield event
                 messages.append(
                     {
                         "role": "tool",

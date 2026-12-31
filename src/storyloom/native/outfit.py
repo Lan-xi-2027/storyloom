@@ -14,6 +14,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
+from storyloom.services.outfit import OUTFIT_FIELD_LIMIT as OUTFIT_TEXT_LIMIT
+
 from .widgets import (
     COLORS,
     FONT_FAMILY,
@@ -504,7 +506,15 @@ class OutfitDialog:
                 parent=self.window,
             )
             return
-        self.page.apply_outfit(text)
+        if len(text) > OUTFIT_TEXT_LIMIT:
+            messagebox.showwarning(
+                self._t("characters.outfitAi"),
+                self._t("characters.outfitTooLong").format(count=len(text), max=OUTFIT_TEXT_LIMIT),
+                parent=self.window,
+            )
+            return
+        if not self.page.apply_outfit(text):
+            return
         self._close()
 
     # -- web lookups window ------------------------------------------------------

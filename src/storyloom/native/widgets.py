@@ -260,6 +260,20 @@ class ScrollableFrame(tk.Frame):
         with contextlib.suppress(tk.TclError):
             self.canvas.yview_moveto(0)
 
+    def scroll_to_widget(self, widget: tk.Misc, *, margin: int = 12) -> None:
+        """Scroll so ``widget`` (a descendant of ``inner``) is in view near the top."""
+        with contextlib.suppress(tk.TclError):
+            self.update_idletasks()
+            self.refresh()
+            if not widget.winfo_exists() or not widget.winfo_ismapped():
+                return
+            total = max(self.inner.winfo_reqheight(), self.canvas.winfo_height())
+            viewport = self.canvas.winfo_height()
+            if total <= viewport or total <= 0:
+                return
+            top = widget.winfo_rooty() - self.inner.winfo_rooty()
+            self.canvas.yview_moveto(min(1.0, max(0.0, (top - margin) / total)))
+
     def _on_destroy(self, _event: tk.Event | None = None) -> None:
         ScrollableFrame._live.discard(self)
 

@@ -94,6 +94,15 @@ def test_native_outfit_dialog_demo_flow_and_save(tmp_path, monkeypatch):
         assert expected
         assert page.tabs.index(page.tabs.select()) == 1
         assert app.status.get() == page.t("characters.outfitApplied")
+        # Applying fills the field and saves the profile in one step.
+        saved = app.runtime.characters.get(character["id"])
+        assert saved is not None and saved["outfit"] == expected
+        app.root.update_idletasks()
+        app.root.update()
+        scroll = page.form_scrolls[1]
+        holder = page.field_holders["outfit"]
+        top = holder.winfo_rooty() - scroll.canvas.winfo_rooty()
+        assert 0 <= top <= scroll.canvas.winfo_height(), "outfit field should be scrolled into view"
 
         page.save()
         saved = app.runtime.characters.get(character["id"])
@@ -259,6 +268,69 @@ def test_native_outfit_dialog_images_hint_stages_and_failure(tmp_path, monkeypat
         app.root.update()
         assert not dialog._alive()
         assert app.root.grab_current() is None
+    finally:
+        app.close()
+        gc.collect()
+
+
+def test_native_outfit_overlong_text_warns_and_keeps_dialog(tmp_path, monkeypatch):
+    from storyloom.native import outfit as outfit_module
+    from storyloom.native.widgets import get_text
+
+    app = make_app(tmp_path, monkeypatch, language="zh-CN")
+    try:
+        page = app.pages["characters"]
+        warnings: list[tuple[str, str]] = []
+        monkeypatch.setattr(
+            outfit_module.messagebox,
+            "showwarning",
+            lambda title, message, **kwargs: warnings.append((title, message)),
+        )
+        character = app.runtime.characters.create({"name": "Mara", "outfit": "old outfit"})
+        page.load(character)
+        page.refresh_list(select_id=character["id"])
+        app.root.update()
+        dialog = page.open_outfit_dialog()
+        assert dialog is not None
+        app.root.update()
+        dialog._show_result({"outfit": "x" * (outfit_module.OUTFIT_TEXT_LIMIT + 1)})
+        dialog._refresh_controls()
+        app.root.update()
+
+        dialog._apply()
+        app.root.update()
+        assert dialog._alive(), "an overlong result must not close the dialog"
+        assert warnings and warnings[-1][1] == page.t("characters.outfitTooLong").format(
+            count=outfit_module.OUTFIT_TEXT_LIMIT + 1, max=outfit_module.OUTFIT_TEXT_LIMIT
+        )
+        assert get_text(page.fields["outfit"]).strip() == "old outfit"
+        stored = app.runtime.characters.get(character["id"])
+        assert stored is not None and stored["outfit"] == "old outfit"
+        dialog._close()
+        app.root.update()
+    finally:
+        app.close()
+        gc.collect()
+
+
+def test_native_outfit_apply_creates_new_character(tmp_path, monkeypatch):
+    from storyloom.native.widgets import get_text
+
+    app = make_app(tmp_path, monkeypatch, language="zh-CN")
+    try:
+        page = app.pages["characters"]
+        page.clear_form()
+        page.name.insert(0, "Nova")
+        app.root.update()
+        assert page.current is None
+        assert page.apply_outfit("白色长袖衬衫配深蓝马甲。") is True
+        app.root.update()
+        assert page.current is not None
+        records = [c for c in app.runtime.characters.list() if c["name"] == "Nova"]
+        assert len(records) == 1
+        assert records[0]["outfit"] == "白色长袖衬衫配深蓝马甲。"
+        assert get_text(page.fields["outfit"]).strip() == "白色长袖衬衫配深蓝马甲。"
+        assert app.status.get() == page.t("characters.outfitApplied")
     finally:
         app.close()
         gc.collect()

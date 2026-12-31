@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-31
+
+### Fixed
+
+- **Applying an AI outfit setting now saves it to the character profile.** The **Apply and save** (填入并保存) button in the AI outfit dialog previously only copied the text into the form field and required a second click on the profile's Save button, so generated settings were easily lost; it now fills the outfit field and writes the profile to the database in one step (creating the character when the form is new), keeps the dialog open with the result intact if saving fails, and scrolls the character page to the outfit field so the saved text is visible. Results longer than the 8000-character field limit are rejected with a clear message instead of failing silently at save time.
+
 ## [0.8.0] - 2026-12-31
 
 ### Added

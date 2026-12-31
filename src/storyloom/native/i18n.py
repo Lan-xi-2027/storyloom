@@ -226,8 +226,8 @@ TEXT = {
     "characters.outfitAi": ("AI outfit setting", "AI 服装设定"),
     "characters.outfitNeedName": ("Enter a character name first.", "请先填写角色名。"),
     "characters.outfitApplied": (
-        "Outfit setting applied to the profile. Remember to save it.",
-        "已填入服装设定，记得保存角色档案。",
+        "Outfit setting applied and saved to the character profile.",
+        "服装设定已填入并保存到角色档案。",
     ),
     "characters.outfitIntro": (
         "Pick reference images (optional) and let AI combine them with this character profile "
@@ -285,8 +285,8 @@ TEXT = {
     "characters.outfitStageSearch": ("Searching the web…", "正在联网搜索…"),
     "characters.outfitStageWriting": ("Writing the outfit setting…", "正在综合生成…"),
     "characters.outfitStatusDone": (
-        "Done — review or edit the result, then apply it to the outfit setting.",
-        "已生成，可先修改预览，再填入服装设定。",
+        "Done — review or edit the result, then apply it to save the profile.",
+        "已生成，可先修改预览，再填入并保存到角色档案。",
     ),
     "characters.outfitStatusFailed": ("Generation failed.", "生成失败。"),
     "characters.outfitErrorGeneric": (
@@ -299,12 +299,17 @@ TEXT = {
     ),
     "characters.outfitResultTitle": (
         "Result (edit before applying)",
-        "生成结果（可先修改，再填入服装设定）",
+        "生成结果（可先修改，再填入并保存）",
     ),
-    "characters.outfitApply": ("Apply to outfit setting", "填入服装设定"),
+    "characters.outfitApply": ("Apply and save", "填入并保存"),
     "characters.outfitApplyEmpty": (
         "The result is empty — nothing to apply.",
         "结果为空，无法填入。",
+    ),
+    "characters.outfitTooLong": (
+        "The outfit setting is too long ({count} characters); the limit is {max}. "
+        "Shorten it and try again.",
+        "服装设定共 {count} 字，超过 {max} 字上限，请精简后再填入。",
     ),
     "characters.outfitNoResult": (
         "The AI returned no outfit text. Try again or add more instructions.",

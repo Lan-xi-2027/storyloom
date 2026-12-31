@@ -38,6 +38,7 @@ class CharactersPage(Page):
         self.current: dict[str, Any] | None = None
         self.outfit_dialog: OutfitDialog | None = None
         self.characters: dict[str, dict[str, Any]] = {}
+        self.field_holders: dict[str, tk.Frame] = {}
         self._search_job: str | None = None
         self.heading(self.t("nav.characters"), self.t("characters.subtitle"))
 
@@ -178,6 +179,7 @@ class CharactersPage(Page):
         widget = text_widget(holder, height=height)
         widget.pack(fill="x", expand=False)
         self.fields[field] = widget
+        self.field_holders[field] = holder
         if hint_key:
             ttk.Label(
                 holder,
@@ -202,16 +204,23 @@ class CharactersPage(Page):
         self.outfit_dialog = dialog
         return dialog
 
-    def apply_outfit(self, text: str) -> None:
-        """Write generated text into the outfit field and show the Look tab."""
+    def apply_outfit(self, text: str) -> bool:
+        """Write generated text into the outfit field, save the profile and show the Look tab."""
         set_text(self.fields["outfit"], text or "")
         with contextlib.suppress(tk.TclError):
             self.tabs.select(1)
             self.fields["outfit"].see("1.0")
         self._refresh_scrollregions()
+        with contextlib.suppress(tk.TclError):
+            self.update_idletasks()
+            scroll = self.form_scrolls[1]
+            scroll.scroll_to_widget(self.field_holders.get("outfit", self.fields["outfit"]))
+        if not self.save():
+            return False
         self.app.set_status(self.t("characters.outfitApplied"))
         with contextlib.suppress(tk.TclError):
             self.after_idle(self._refresh_scrollregions)
+        return True
 
     def _on_tab_changed(self, _event: tk.Event | None = None) -> None:
         index = -1
@@ -312,25 +321,27 @@ class CharactersPage(Page):
             data[field] = get_text(self.fields[field]).strip()
         return data
 
-    def save(self) -> None:
+    def save(self) -> bool:
         data = self.candidate()
         if not data["name"]:
             self.app.show_error(self.t("characters.name"))
-            return
+            return False
         try:
             if self.current:
                 result = self.runtime.characters.update(self.current["id"], data)
             else:
                 result = self.runtime.characters.create(data)
-        except ValueError as exc:
+        except Exception as exc:
             self.app.show_error(str(exc))
-            return
+            return False
         if result:
             self.load(result)
             self.refresh_list(result["id"])
             self._notify_writing()
             self._notify_relations()
             self.app.set_status(self.t("characters.saved"))
+            return True
+        return False
 
     def delete(self) -> None:
         if not self.current:

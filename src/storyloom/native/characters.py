@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Any
 
+from .outfit import OutfitDialog
 from .widgets import (
     COLORS,
     Card,
@@ -21,6 +22,7 @@ from .widgets import (
 TEXT_FIELDS = (
     "summary",
     "appearance",
+    "outfit",
     "personality",
     "background",
     "relationships",
@@ -34,6 +36,7 @@ LINE_FIELDS = ("name", "aliases", "role", "age", "gender")
 class CharactersPage(Page):
     def _build(self) -> None:
         self.current: dict[str, Any] | None = None
+        self.outfit_dialog: OutfitDialog | None = None
         self.characters: dict[str, dict[str, Any]] = {}
         self._search_job: str | None = None
         self.heading(self.t("nav.characters"), self.t("characters.subtitle"))
@@ -66,6 +69,13 @@ class CharactersPage(Page):
             organize_bar, text=self.t("relations.useWeb"), variable=self.allow_web
         )
         self.web_check.pack(side="left", padx=(10, 0))
+        self.outfit_button = ttk.Button(
+            organize_bar,
+            text=self.t("characters.outfitAi"),
+            style="Accent.TButton",
+            command=self.open_outfit_dialog,
+        )
+        self.outfit_button.pack(side="right")
 
         panes = ttk.Panedwindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
@@ -127,6 +137,13 @@ class CharactersPage(Page):
         self._text_into(basics, "characters.voice", "voice", height=3)
         self._text_into(basics, "characters.catchphrases", "catchphrases", height=3)
         self._text_into(look, "characters.appearance", "appearance", height=7)
+        self._text_into(
+            look,
+            "characters.outfit",
+            "outfit",
+            height=7,
+            hint_key="characters.outfitHint",
+        )
         self._text_into(look, "characters.personality", "personality", height=7)
         self._text_into(story, "characters.background", "background", height=6)
         self._text_into(story, "characters.relationships", "relationships", height=5)
@@ -144,7 +161,15 @@ class CharactersPage(Page):
         widget.pack(side="left", fill="x", expand=True)
         return widget
 
-    def _text_into(self, parent: tk.Frame, label_key: str, field: str, *, height: int) -> None:
+    def _text_into(
+        self,
+        parent: tk.Frame,
+        label_key: str,
+        field: str,
+        *,
+        height: int,
+        hint_key: str | None = None,
+    ) -> None:
         holder = tk.Frame(parent, background=COLORS["surface"])
         holder.pack(fill="x", expand=False, pady=5, padx=(0, 8))
         ttk.Label(holder, text=self.t(label_key), style="CardLabel.TLabel").pack(
@@ -153,6 +178,40 @@ class CharactersPage(Page):
         widget = text_widget(holder, height=height)
         widget.pack(fill="x", expand=False)
         self.fields[field] = widget
+        if hint_key:
+            ttk.Label(
+                holder,
+                text=self.t(hint_key),
+                style="CardMuted.TLabel",
+                wraplength=620,
+                justify="left",
+            ).pack(anchor="w", pady=(4, 0))
+
+    def open_outfit_dialog(self) -> OutfitDialog | None:
+        """Open the AI outfit dialog for the character currently in the form."""
+        if not self.name.get().strip():
+            messagebox.showwarning(
+                self.t("characters.outfitAi"),
+                self.t("characters.outfitNeedName"),
+                parent=self,
+            )
+            with contextlib.suppress(tk.TclError):
+                self.name.focus_set()
+            return None
+        dialog = OutfitDialog(self, self.candidate())
+        self.outfit_dialog = dialog
+        return dialog
+
+    def apply_outfit(self, text: str) -> None:
+        """Write generated text into the outfit field and show the Look tab."""
+        set_text(self.fields["outfit"], text or "")
+        with contextlib.suppress(tk.TclError):
+            self.tabs.select(1)
+            self.fields["outfit"].see("1.0")
+        self._refresh_scrollregions()
+        self.app.set_status(self.t("characters.outfitApplied"))
+        with contextlib.suppress(tk.TclError):
+            self.after_idle(self._refresh_scrollregions)
 
     def _on_tab_changed(self, _event: tk.Event | None = None) -> None:
         index = -1

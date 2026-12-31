@@ -21,6 +21,7 @@ CHARACTER_FIELDS: tuple[str, ...] = (
     "gender",
     "summary",
     "appearance",
+    "outfit",
     "personality",
     "background",
     "relationships",
@@ -37,6 +38,7 @@ FIELD_LIMITS: dict[str, int] = {
     "gender": 100,
     "summary": 8000,
     "appearance": 8000,
+    "outfit": 8000,
     "personality": 8000,
     "background": 8000,
     "relationships": 8000,
@@ -81,6 +83,7 @@ CHARACTER_SCHEMA: dict[str, Any] = {
                     "gender": {"type": "string"},
                     "summary": {"type": "string"},
                     "appearance": {"type": "string"},
+                    "outfit": {"type": "string"},
                     "personality": {"type": "string"},
                     "background": {"type": "string"},
                     "relationships": {"type": "string"},
@@ -101,6 +104,7 @@ _FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("gender", "Gender"),
     ("summary", "Summary"),
     ("appearance", "Appearance"),
+    ("outfit", "Outfit"),
     ("personality", "Personality"),
     ("background", "Background"),
     ("relationships", "Relationships"),
@@ -271,8 +275,10 @@ def characters_messages(text: str) -> list[dict[str, str]]:
         '- "age": age or age range, e.g. "22岁" or "推测约20岁"\n'
         '- "gender": gender\n'
         '- "summary": overall introduction in 2-4 sentences\n'
-        '- "appearance": detailed look: hair, eyes, height, build, clothing, accessories '
-        "and distinguishing features\n"
+        '- "appearance": detailed look: hair, eyes, height, build and distinguishing '
+        "features\n"
+        '- "outfit": clothing and accessories head to toe: garments, colours, materials, '
+        "patterns, footwear and carried items\n"
         '- "personality": detailed personality: traits, habits, values, likes and dislikes, '
         "how they treat others, strengths and flaws\n"
         '- "background": past, family, experiences and current situation\n'
@@ -645,9 +651,9 @@ class CharacterService:
     ) -> int:
         return self.db.execute(
             "INSERT INTO characters(article_id, name, aliases, role, age, gender, summary, "
-            "appearance, personality, background, relationships, voice, catchphrases, notes, "
-            "source, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "appearance, outfit, personality, background, relationships, voice, catchphrases, "
+            "notes, source, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 article_id,
                 fields["name"],
@@ -657,6 +663,7 @@ class CharacterService:
                 fields["gender"],
                 fields["summary"],
                 fields["appearance"],
+                fields["outfit"],
                 fields["personality"],
                 fields["background"],
                 fields["relationships"],

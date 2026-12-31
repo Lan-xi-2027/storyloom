@@ -5,6 +5,7 @@ import { t } from '../i18n.js';
 const TEXT_FIELDS = [
   'summary',
   'appearance',
+  'outfit',
   'personality',
   'background',
   'relationships',

@@ -221,7 +221,7 @@ def test_migration_adds_agent_tables(tmp_path):
     db = Database(database_path)
     db.initialize()
     version = db.fetch_one("PRAGMA user_version")
-    assert version["user_version"] == 5
+    assert version["user_version"] == 6
     names = {
         row["name"] for row in db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'table'")
     }

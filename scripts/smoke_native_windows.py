@@ -137,6 +137,12 @@ def demo_business_flow(data_dir: Path) -> None:
         assert merged["item"]["name"] == "乐正绫"
         assert "阿绫" in merged["item"]["aliases"]
         assert runtime.characters.get(alias["id"]) is None
+        outfit = runtime.generate_outfit({"name": "Mara", "role": "Traveler"}, [], use_web=False)
+        assert outfit["outfit"] and outfit["images"] == 0 and outfit["queries"] == []
+        assert (
+            runtime.characters.update(keeper["id"], {"outfit": outfit["outfit"]})["outfit"]
+            == outfit["outfit"]
+        )
     finally:
         runtime.close()
 
@@ -197,7 +203,7 @@ def main() -> None:
         print("PASS: no web server, WebView, browser frontend, or bundled user data")
         print(
             "PASS: isolated SQLite, streaming writing, prompts, image, agent, "
-            "export, backup/restore"
+            "export, backup/restore, character outfit"
         )
 
 

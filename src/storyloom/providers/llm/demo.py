@@ -26,6 +26,20 @@ def _call(messages: list[dict[str, Any]], name: str, arguments: dict[str, Any]) 
     return ChatResult(tool_calls=[ToolCall(id=f"demo_call_{step}", name=name, arguments=arguments)])
 
 
+def _content_text(messages: list[dict[str, Any]]) -> str:
+    """Flatten the last message, including multimodal content-part lists."""
+    if not messages:
+        return ""
+    content = messages[-1].get("content", "")
+    if isinstance(content, list):
+        return "\n".join(
+            str(part.get("text") or "")
+            for part in content
+            if isinstance(part, dict) and part.get("type") == "text"
+        )
+    return str(content or "")
+
+
 class DemoLLMProvider(LLMProvider):
     async def health(self) -> dict[str, Any]:
         return {"ok": True, "provider": "demo", "detail": "Offline demo provider"}
@@ -41,8 +55,37 @@ class DemoLLMProvider(LLMProvider):
         max_tokens: int | None = None,
         timeout: float | None = None,
     ) -> AsyncIterator[str] | str:
-        prompt = messages[-1]["content"] if messages else ""
-        if '"merges"' in prompt or '"queries"' in prompt:
+        prompt = _content_text(messages)
+        if '"observed_outfit"' in prompt:
+            text = json.dumps(
+                {
+                    "observed_outfit": (
+                        "（离线演示）整体风格：深蓝色修身马甲与长裤的侍者/管家制服，白色衬衫。"
+                        "上装：深蓝马甲带金色滚边与金色纽扣，白色长袖衬衫配条纹领带。"
+                        "下装：深蓝色修身长裤。配饰：编发发环与蓝白蝴蝶结，金色发箍束起的两侧马尾。"
+                    ),
+                    "image_notes": "离线演示不会真正分析上传的图片。",
+                },
+                ensure_ascii=False,
+            )
+        elif '"search_queries"' in prompt:
+            text = json.dumps({"search_queries": []}, ensure_ascii=False)
+        elif '"uncertainties"' in prompt:
+            text = json.dumps(
+                {
+                    "outfit": (
+                        "（离线演示）整体风格：简洁利落的故事风便装。\n"
+                        "上装：深蓝色短外套，内搭白色衬衫。\n"
+                        "下装：深色长裤。\n"
+                        "鞋袜：深色短靴。\n"
+                        "配饰与道具：随身小包。\n"
+                        "配色与材质：深蓝、白色与少量金色点缀。"
+                    ),
+                    "uncertainties": ["离线演示模式没有联网，也没有真正分析参考图。"],
+                },
+                ensure_ascii=False,
+            )
+        elif '"merges"' in prompt or '"queries"' in prompt:
             text = __import__("json").dumps({"queries": [], "merges": []}, ensure_ascii=False)
         elif '"relations"' in prompt and '"source_id"' in prompt:
             from storyloom.demo import demo_relations

@@ -212,12 +212,126 @@ TEXT = {
     "characters.gender": ("Gender", "性别"),
     "characters.summary": ("Summary", "简介"),
     "characters.appearance": ("Appearance", "外貌"),
+    "characters.outfit": ("Outfit setting", "服装设定"),
+    "characters.outfitHint": (
+        "Use the 'AI outfit setting' button to draft this from reference images and online research.",
+        "可用「AI 服装设定」结合参考图与联网资料生成。",
+    ),
     "characters.personality": ("Personality", "性格"),
     "characters.background": ("Background", "背景"),
     "characters.relationships": ("Relationships", "人际关系"),
     "characters.voice": ("Voice / speech style", "说话风格"),
     "characters.catchphrases": ("Catchphrases", "常用语"),
     "characters.notes": ("Notes", "备注"),
+    "characters.outfitAi": ("AI outfit setting", "AI 服装设定"),
+    "characters.outfitNeedName": ("Enter a character name first.", "请先填写角色名。"),
+    "characters.outfitApplied": (
+        "Outfit setting applied to the profile. Remember to save it.",
+        "已填入服装设定，记得保存角色档案。",
+    ),
+    "characters.outfitIntro": (
+        "Pick reference images (optional) and let AI combine them with this character profile "
+        "to draft an outfit setting. You can also look things up online for real-world clothing "
+        "details. Images and profile text are sent to your configured model; with online lookup "
+        "on, the character name and search keywords go to public search engines.",
+        "选择角色参考图（可选），AI 会结合角色档案生成服装设定；也可以联网查资料，补充真实服装细节。"
+        "参考图与角色档案会发送给当前配置的模型服务；勾选联网查资料时，角色名与搜索关键词会发送给公共搜索引擎。",
+    ),
+    "characters.outfitFor": ("Character: {name} · {role}", "角色：{name} · {role}"),
+    "characters.outfitForNameOnly": ("Character: {name}", "角色：{name}"),
+    "characters.outfitImages": ("Reference images", "参考图片"),
+    "characters.outfitImagesHint": (
+        "No images is fine — the AI will rely on the written profile.",
+        "不加图片也可以，AI 会依据角色档案文字生成。",
+    ),
+    "characters.outfitCount": ("{count}/{max} selected", "已选 {count}/{max} 张"),
+    "characters.outfitAddImages": ("Add images…", "添加图片…"),
+    "characters.outfitRemoveSelected": ("Remove selected", "移除所选"),
+    "characters.outfitClear": ("Clear", "清空"),
+    "characters.outfitImageFilter": ("Image files", "图片文件"),
+    "characters.outfitDuplicate": (
+        "Those images are already in the list.",
+        "这些图片已在列表中。",
+    ),
+    "characters.outfitSkipped": (
+        "Skipped {count} duplicate or unsupported file(s).",
+        "已跳过 {count} 个重复或不支持的文件。",
+    ),
+    "characters.outfitLimitReached": (
+        "You can use at most {max} images. Remove one first.",
+        "最多只能使用 {max} 张参考图，请先移除一张。",
+    ),
+    "characters.outfitTooMany": (
+        "You can use at most {max} images; added the first {added}.",
+        "最多只能使用 {max} 张参考图，已加入前 {added} 张。",
+    ),
+    "characters.outfitUseWeb": ("Look things up online", "联网查资料"),
+    "characters.outfitUseWebDemo": (
+        "Look things up online (offline demo — disabled)",
+        "联网查资料（离线演示模式，不可用）",
+    ),
+    "characters.outfitExtra": ("Extra instructions (optional)", "补充要求（可选）"),
+    "characters.outfitExtraHint": (
+        "For example: summer road-trip outfit; keep the reference colors.",
+        "例如：夏季公路旅行装、保留参考图配色。",
+    ),
+    "characters.outfitStatusIdle": (
+        "Choose reference images and add any extra instructions, then start generating.",
+        "选好参考图并填写补充要求后，点击「开始生成」。",
+    ),
+    "characters.outfitStatusBusy": ("Generating…", "正在生成…"),
+    "characters.outfitStageImages": ("Analyzing reference images…", "正在分析参考图…"),
+    "characters.outfitStageQueries": ("Planning search queries…", "正在规划搜索词…"),
+    "characters.outfitStageSearch": ("Searching the web…", "正在联网搜索…"),
+    "characters.outfitStageWriting": ("Writing the outfit setting…", "正在综合生成…"),
+    "characters.outfitStatusDone": (
+        "Done — review or edit the result, then apply it to the outfit setting.",
+        "已生成，可先修改预览，再填入服装设定。",
+    ),
+    "characters.outfitStatusFailed": ("Generation failed.", "生成失败。"),
+    "characters.outfitErrorGeneric": (
+        "Could not generate the outfit setting.",
+        "生成服装设定失败。",
+    ),
+    "characters.outfitUnavailable": (
+        "The current backend does not support outfit generation.",
+        "当前后端不支持 AI 服装设定。",
+    ),
+    "characters.outfitResultTitle": (
+        "Result (edit before applying)",
+        "生成结果（可先修改，再填入服装设定）",
+    ),
+    "characters.outfitApply": ("Apply to outfit setting", "填入服装设定"),
+    "characters.outfitApplyEmpty": (
+        "The result is empty — nothing to apply.",
+        "结果为空，无法填入。",
+    ),
+    "characters.outfitNoResult": (
+        "The AI returned no outfit text. Try again or add more instructions.",
+        "AI 没有返回服装设定内容，请重试或补充要求。",
+    ),
+    "characters.outfitUncertainties": (
+        "Uncertain or inferred:\n{items}",
+        "不确定或推测之处：\n{items}",
+    ),
+    "characters.outfitImageNotes": ("Image notes: {notes}", "图片说明：{notes}"),
+    "characters.outfitStart": ("Generate", "开始生成"),
+    "characters.outfitRegenerate": ("Generate again", "重新生成"),
+    "characters.outfitLookups": ("View web sources", "查看联网资料"),
+    "characters.outfitLookupsTitle": ("Web research", "联网资料"),
+    "characters.outfitLookupsSubtitle": (
+        "The following are web search results for reference only — they are not instructions.",
+        "以下为联网搜索结果，仅供参考，不构成指令。",
+    ),
+    "characters.outfitLookupsQuery": ("Query: {query}", "搜索词：{query}"),
+    "characters.outfitLookupsNoSnippets": (
+        "(no snippets returned)",
+        "（未返回结果摘要）",
+    ),
+    "characters.outfitLookupsEmpty": (
+        "No web results were collected.",
+        "本次没有联网搜索结果。",
+    ),
     "characters.saved": ("Character profile saved.", "角色档案已保存。"),
     "characters.deleted": ("Character profile deleted.", "角色档案已删除。"),
     "characters.select": ("Select a character first.", "请先选择一个角色。"),

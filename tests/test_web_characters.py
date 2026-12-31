@@ -25,6 +25,7 @@ def test_character_api_crud_extract_and_writing(tmp_path):
                 "age": "22",
                 "gender": "female",
                 "catchphrases": "Stay close.",
+                "outfit": "深蓝色短外套与白色衬衫, 深色长裤。",
             },
         )
         assert patched.status_code == 200
@@ -32,6 +33,7 @@ def test_character_api_crud_extract_and_writing(tmp_path):
         assert patched.json()["age"] == "22"
         assert patched.json()["gender"] == "female"
         assert patched.json()["catchphrases"] == "Stay close."
+        assert patched.json()["outfit"] == "深蓝色短外套与白色衬衫, 深色长裤。"
         assert client.get(f"/api/characters/{character['id']}").status_code == 200
 
         article = client.get("/api/articles").json()["items"][0]

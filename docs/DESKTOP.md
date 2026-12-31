@@ -4,12 +4,12 @@ StoryLoom's Windows distribution is a **pure native Tk desktop application**. It
 
 ## Run the portable application
 
-1. Download [`StoryLoom-0.7.2-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.7.2/StoryLoom-0.7.2-windows-x64-portable.zip).
+1. Download [`StoryLoom-0.8.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.8.0/StoryLoom-0.8.0-windows-x64-portable.zip).
 2. Extract the ZIP and open the `StoryLoom` folder.
 3. Run `StoryLoom.exe`. Python, Node, and WebView2 are not required.
 4. The article library opens directly. To explore without configuration, choose **Settings → Use offline demo**.
 
-The native window includes the article/chapter library, streaming writing with cancellation, a creative-agent page (persistent tool-calling conversations that read and edit articles, consult character profiles and relationships, generate illustration prompts, and render images), a character-profile workspace (extract from articles, edit dossiers, reference them by selection or `@name` while writing, and let AI propose merges for duplicate profiles), a relationship-network page (interactive graph, manual edges, AI-mapped relationships), prompt editing and export, custom style-template management, image preview/retry, provider settings with local/commercial presets and model-list fetch, and portable backup/restore. Closing the window stops background workers and exits the process.
+The native window includes the article/chapter library, streaming writing with cancellation, a creative-agent page (persistent tool-calling conversations that read and edit articles, consult character profiles and relationships, generate illustration prompts, and render images), a character-profile workspace (extract from articles, edit dossiers, reference them by selection or `@name` while writing, let AI propose merges for duplicate profiles, and generate a costume setting from reference images plus optional web research), a relationship-network page (interactive graph, manual edges, AI-mapped relationships), prompt editing and export, custom style-template management, image preview/retry, provider settings with local/commercial presets and model-list fetch, and portable backup/restore. Closing the window stops background workers and exits the process.
 
 The application supports 64-bit Windows 10/11. Local builds are unsigned; a production publisher should sign the executable with their own certificate.
 

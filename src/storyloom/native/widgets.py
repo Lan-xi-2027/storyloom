@@ -407,9 +407,13 @@ class Page(ttk.Frame):
         self._ensure_drain()
 
     def post(self, callback: Callable[..., None], *arguments: Any) -> None:
-        """Queue a callable for the Tk thread without starting a new worker."""
+        """Queue a callable for the Tk thread without starting a new worker.
+
+        Safe to call from a worker thread: it only touches the queue. The drain
+        loop stays active while a background task is pending (``run_background``),
+        so no Tk call is made from the worker.
+        """
         self._events.put((callback, arguments))
-        self._ensure_drain()
 
     def _ensure_drain(self, delay: int = 40) -> None:
         if self._closed or self._after_id is not None:

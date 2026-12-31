@@ -559,6 +559,83 @@ def test_web_search_extraction_and_fallback():
     assert asyncio.run(run_offline()) == []
 
 
+def test_web_search_retries_primary_before_fallback():
+    so_html = '<li class="res-list"><div>乐正绫 公式服 为红白配色 醒目标志</div></li>'
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(str(request.url))
+        if "so.com" in str(request.url):
+            if len(requests) == 1:
+                return httpx.Response(503, request=request)
+            return httpx.Response(200, text=so_html, request=request)
+        raise AssertionError("Bing must not be used when the retry succeeds")
+
+    async def run_retry():
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await search_nicknames(
+                "乐正绫 服装 设定", client=client, attempts=2, retry_delay=0
+            )
+
+    assert asyncio.run(run_retry())[0].startswith("乐正绫 公式服")
+    assert len(requests) == 2 and all("so.com" in url for url in requests)
+
+
+def test_web_search_baidu_fallback_filters_irrelevant_results():
+    so_html = "<html><title>访问异常页面</title></html>"
+    bing_html = (
+        '<li class="b_algo"><h2><a href="#">乐</a></h2>'
+        "<p>乐 汉语汉字 姓氏专名 读音因源流习惯而异</p></li>"
+    )
+    baidu_html = (
+        "<h3>乐正绫 V3 公式服 相关疑问_百度贴吧</h3>"
+        '<div><!--s-data:{"summaryData":{"generalLines":[{"data":[{"text":"'
+        "乐正绫 公式服 的袖子颜色与舞台配色讨论"
+        '"}]}]}}--></div>'
+        "<h3>某女团舞台装争议</h3><div>与查询无关的娱乐新闻</div>"
+        "<h3>扫码下载百度App</h3><div>相关搜索 乐正绫 公式服 logo 图片 贴吧</div>"
+    )
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        requests.append(url)
+        if "so.com" in url:
+            return httpx.Response(200, text=so_html, request=request)
+        if "bing.com" in url:
+            return httpx.Response(200, text=bing_html, request=request)
+        return httpx.Response(200, text=baidu_html, request=request)
+
+    async def run_baidu():
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await search_nicknames("乐正绫 公式服", client=client)
+
+    result = asyncio.run(run_baidu())
+    assert len(result) == 1
+    assert result[0].startswith("乐正绫 V3 公式服")
+    assert "袖子颜色" in result[0]
+    assert len(requests) == 3
+    assert "so.com" in requests[0] and "bing.com" in requests[1]
+    assert requests[2].startswith("https://www.baidu.com/s?wd=")
+
+
+def test_web_search_terms_handle_unspaced_queries_and_generic_words():
+    from storyloom.services.web_search import _is_relevant, query_terms
+
+    terms = query_terms("洛天依公式服设定")
+    assert "洛天依" in terms and "天依" in terms and "设定" in terms
+    assert _is_relevant("洛天依 公式服 蓝白配色", terms) is True
+    assert _is_relevant("乐(汉语汉字)姓氏专名", terms) is False
+    assert _is_relevant("服装设定分享 配色技巧", terms) is False
+
+    spaced = query_terms("洛天依 服装 设定")
+    assert "洛天依" in spaced and "服装" in spaced and "设定" in spaced
+    assert _is_relevant("某游戏服装设定分享", spaced) is False
+    assert _is_relevant("洛天依公式服官方设定", spaced) is True
+
+
 def test_extract_relations_retries_after_empty_response(tmp_path):
     _database, service = make_service(tmp_path)
     ids = roster(service, ["Mara", "The Porter"])

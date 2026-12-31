@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
+### Added
+
+- **AI costume setting for characters.** The character profile has a new `outfit` (服装设定) field, and the desktop character page has an **AI outfit setting** dialog: choose up to six reference images (JPG, PNG, WebP, GIF or BMP), optionally let the AI research the web, and add a free-form requirement. The model analyses the reference images, plans up to three short web searches for known characters or franchises, reads the public search snippets, and writes a structured costume setting (overall style, head, top, bottom, footwear, accessories, colours and materials) together with a list of uncertainties. The result is previewed in the dialog, can be edited, and is then written into the profile's 服装设定 field; the search queries and snippets that were used can be opened from the dialog.
+- **Outfit settings are part of every character context.** Article extraction now fills the `outfit` field too, the creative agent can read and update it through `get_character`, `create_character` and `update_character`, writing prompts include it as `Outfit:`, profile merges carry it over, and the web character form exposes it.
+- **Anthropic image input** for the costume analysis: the Anthropic provider translates OpenAI-style `image_url` content parts into Anthropic image blocks.
+
+### Fixed
+
+- **Readable failures for the outfit pipeline.** Reference-image analysis, research planning and final synthesis now report timeouts, rejected keys, rate limits and HTTP errors in plain language; a model that rejects image input points at the vision setting, and a failed web search is skipped instead of aborting the generation.
+
 ## [0.7.2] - 2026-12-31
 
 ### Fixed

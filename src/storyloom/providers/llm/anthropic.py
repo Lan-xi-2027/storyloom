@@ -38,12 +38,11 @@ class AnthropicProvider(LLMProvider):
 
     def _payload(
         self,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         stream: bool,
         max_tokens: int | None = None,
     ) -> dict[str, Any]:
-        system = "\n".join(m["content"] for m in messages if m["role"] == "system")
-        user_messages = [m for m in messages if m["role"] != "system"]
+        system, user_messages = self._convert_messages(messages)
         payload: dict[str, Any] = {
             "model": self.config.model,
             "messages": user_messages,
@@ -199,10 +198,48 @@ class AnthropicProvider(LLMProvider):
                     ],
                 )
                 continue
-            text = str(message.get("content") or "")
-            if text:
-                append("user", [{"type": "text", "text": text}])
+            content = message.get("content")
+            if isinstance(content, list):
+                append("user", AnthropicProvider._user_content_blocks(content))
+            else:
+                text = str(content or "")
+                if text:
+                    append("user", [{"type": "text", "text": text}])
         return "\n".join(part for part in system_parts if part), converted
+
+    @staticmethod
+    def _user_content_blocks(parts: list[Any]) -> list[dict[str, Any]]:
+        """Translate OpenAI-style content parts (text + image_url) to Anthropic blocks."""
+        blocks: list[dict[str, Any]] = []
+        for part in parts:
+            if not isinstance(part, dict):
+                if str(part).strip():
+                    blocks.append({"type": "text", "text": str(part)})
+                continue
+            if part.get("type") == "text":
+                text = str(part.get("text") or "")
+                if text:
+                    blocks.append({"type": "text", "text": text})
+                continue
+            if part.get("type") == "image_url":
+                image = part.get("image_url")
+                url = str(image.get("url") or "") if isinstance(image, dict) else ""
+                if url.startswith("data:") and ";base64," in url:
+                    header, data = url.split(",", 1)
+                    media_type = header[5:].split(";")[0] or "image/jpeg"
+                    blocks.append(
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": media_type,
+                                "data": data,
+                            },
+                        }
+                    )
+                elif url.startswith(("http://", "https://")):
+                    blocks.append({"type": "image", "source": {"type": "url", "url": url}})
+        return blocks
 
     @staticmethod
     def _convert_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -22,6 +22,7 @@ OWN_WHEEL_CLASSES = {"Text", "Listbox", "Treeview"}
 CHARACTER_FIELDS = (
     "summary",
     "appearance",
+    "outfit",
     "personality",
     "background",
     "relationships",

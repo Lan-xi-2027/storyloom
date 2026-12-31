@@ -29,6 +29,7 @@ from storyloom.services.backup import export_archive, restore_archive
 from storyloom.services.characters import CharacterService
 from storyloom.services.characters import extract_characters as extract_profiles
 from storyloom.services.images import ImageService
+from storyloom.services.outfit import generate_outfit as build_outfit
 from storyloom.services.promptlab import PromptService, generate_scenes
 from storyloom.services.writing import writing_messages
 
@@ -142,6 +143,29 @@ class NativeRuntime:
     def organize_characters(self, use_web: bool = True) -> dict[str, Any]:
         provider = create_llm(self.config.llm)
         return self.run_async(self.characters.organize_characters(provider, use_web=use_web))
+
+    def generate_outfit(
+        self,
+        character: dict[str, Any],
+        image_paths: list[str] | None = None,
+        *,
+        use_web: bool = True,
+        hint: str = "",
+        progress: Callable[[str], None] | None = None,
+    ) -> dict[str, Any]:
+        """Generate one character's costume setting from reference images and research."""
+        provider = create_llm(self.config.llm)
+        offline = bool(self.config.app.demo_mode) or self.config.llm.provider == "demo"
+        return self.run_async(
+            build_outfit(
+                provider,
+                character,
+                image_paths=image_paths or [],
+                use_web=use_web and not offline,
+                hint=hint,
+                progress=progress,
+            )
+        )
 
     def merge_characters(self, keep_id: int, merge_ids: list[int]) -> dict[str, Any]:
         return self.characters.merge(keep_id, merge_ids)

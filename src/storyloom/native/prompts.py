@@ -31,15 +31,17 @@ class PromptsPage(Page):
         controls_card = Card(self, padding=12)
         controls_card.pack(fill="x", pady=10)
         controls = controls_card.body
-        ttk.Label(controls, text=self.t("prompts.style"), style="Card.TLabel").pack(side="left")
-        self.style = ttk.Combobox(controls, state="readonly", width=24)
-        self.style.pack(side="left", padx=(6, 14))
-        ttk.Label(controls, text=self.t("prompts.count"), style="Card.TLabel").pack(side="left")
-        self.count = ttk.Spinbox(controls, from_=1, to=12, width=4)
+        options = tk.Frame(controls, background=COLORS["surface"])
+        options.pack(fill="x")
+        ttk.Label(options, text=self.t("prompts.style"), style="Card.TLabel").pack(side="left")
+        self.style = ttk.Combobox(options, state="readonly", width=20)
+        self.style.pack(side="left", padx=(6, 12))
+        ttk.Label(options, text=self.t("prompts.count"), style="Card.TLabel").pack(side="left")
+        self.count = ttk.Spinbox(options, from_=1, to=12, width=4)
         self.count.set(3)
-        self.count.pack(side="left", padx=(6, 14))
-        ttk.Label(controls, text=self.t("prompts.size"), style="Card.TLabel").pack(side="left")
-        self.size = ttk.Combobox(controls, state="readonly", values=list(SIZES), width=12)
+        self.count.pack(side="left", padx=(6, 12))
+        ttk.Label(options, text=self.t("prompts.size"), style="Card.TLabel").pack(side="left")
+        self.size = ttk.Combobox(options, state="readonly", values=list(SIZES), width=12)
         self.size.set(next(iter(SIZES)))
         self.size.pack(side="left", padx=6)
         self.generate_button = ttk.Button(
@@ -48,7 +50,7 @@ class PromptsPage(Page):
             style="Accent.TButton",
             command=self.generate,
         )
-        self.generate_button.pack(side="right")
+        self.generate_button.pack(anchor="e", pady=(8, 0))
 
         body = ttk.Panedwindow(self, orient="horizontal")
         body.pack(fill="both", expand=True)
@@ -64,9 +66,9 @@ class PromptsPage(Page):
         ttk.Label(top_history, text=self.t("prompts.history"), style="CardTitle.TLabel").pack(
             side="left"
         )
-        ttk.Button(top_history, text="↻", style="Ghost.TButton", command=self.refresh_history).pack(
-            side="right"
-        )
+        ttk.Button(
+            top_history, text="↻", style="Compact.TButton", command=self.refresh_history
+        ).pack(side="right")
         self.history = ttk.Treeview(history, show="tree", selectmode="browse", height=18)
         self.history.pack(fill="both", expand=True, pady=(8, 0))
         self.history.bind("<<TreeviewSelect>>", self.select_history)

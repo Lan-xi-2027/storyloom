@@ -86,7 +86,7 @@ class WritingPage(Page):
             text=self.t("writing.instruction"),
             style="CardLabel.TLabel",
         ).pack(anchor="w", pady=(0, 6))
-        self.instruction = text_widget(instruction_card.body, height=3)
+        self.instruction = text_widget(instruction_card.body, height=2)
         self.instruction.pack(fill="both", expand=True)
 
         character_card = Card(sidebar, padding=14)
@@ -101,6 +101,14 @@ class WritingPage(Page):
             style="Ghost.TButton",
             command=self.refresh_characters,
         ).pack(side="right")
+        mention_row = tk.Frame(character_card.body, background=COLORS["surface"])
+        mention_row.pack(fill="x", pady=(0, 8))
+        ttk.Label(mention_row, text=self.t("writing.characterHint"), style="CardMuted.TLabel").pack(
+            side="left"
+        )
+        ttk.Button(
+            mention_row, text=self.t("writing.insertMention"), command=self.insert_mention
+        ).pack(side="right")
         char_frame = tk.Frame(character_card.body, background=COLORS["surface"])
         char_frame.pack(fill="both", expand=True)
         char_scroll = ttk.Scrollbar(char_frame, orient="vertical")
@@ -109,7 +117,7 @@ class WritingPage(Page):
             selectmode="extended",
             exportselection=False,
             activestyle="none",
-            height=6,
+            height=4,
             relief="flat",
             borderwidth=0,
             highlightthickness=1,
@@ -126,26 +134,14 @@ class WritingPage(Page):
         char_scroll.pack(side="right", fill="y")
         self.character_list.pack(side="left", fill="both", expand=True)
         self.character_list.bind("<Double-1>", lambda _event: self.insert_mention())
-        mention_row = tk.Frame(character_card.body, background=COLORS["surface"])
-        mention_row.pack(fill="x", pady=(8, 0))
-        ttk.Label(mention_row, text=self.t("writing.characterHint"), style="CardMuted.TLabel").pack(
-            side="left"
-        )
-        ttk.Button(
-            mention_row, text=self.t("writing.insertMention"), command=self.insert_mention
-        ).pack(side="right")
 
         actions_card = Card(sidebar, padding=14)
         actions_card.pack(side="bottom", fill="x")
         action_row = tk.Frame(actions_card.body, background=COLORS["surface"])
         action_row.pack(fill="x", pady=(0, 8))
-        action_row.columnconfigure(0, weight=1, uniform="writing-actions")
-        action_row.columnconfigure(1, weight=1, uniform="writing-actions")
-        ttk.Button(action_row, text=self.t("writing.replace"), command=self.replace).grid(
-            row=0, column=0, sticky="ew", padx=(0, 4)
-        )
-        ttk.Button(action_row, text=self.t("writing.append"), command=self.append).grid(
-            row=0, column=1, sticky="ew", padx=(4, 0)
+        ttk.Button(action_row, text=self.t("writing.replace"), command=self.replace).pack(fill="x")
+        ttk.Button(action_row, text=self.t("writing.append"), command=self.append).pack(
+            fill="x", pady=(6, 0)
         )
         ttk.Button(
             actions_card.body,

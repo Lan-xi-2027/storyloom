@@ -31,12 +31,24 @@ class ArticlesPage(Page):
         ttk.Label(left, text=self.t("library.articles"), style="CardTitle.TLabel").pack(anchor="w")
         search_row = tk.Frame(left, background=COLORS["surface"])
         search_row.pack(fill="x", pady=(10, 12))
-        self.search = ttk.Entry(search_row, width=16)
-        self.search.pack(side="left", fill="x", expand=True)
-        self.search.bind("<Return>", lambda _event: self.refresh_list())
         ttk.Button(search_row, text=self.t("common.search"), command=self.refresh_list).pack(
-            side="left", padx=(6, 0)
+            side="right"
         )
+        self.search = ttk.Entry(search_row, width=10)
+        self.search.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.search.bind("<Return>", lambda _event: self.refresh_list())
+        actions = tk.Frame(left, background=COLORS["surface"])
+        actions.pack(fill="x", pady=(0, 12))
+        ttk.Button(
+            actions, text=self.t("library.new"), style="Accent.TButton", command=self.new_article
+        ).pack(fill="x")
+        ttk.Button(actions, text=self.t("common.import"), command=self.import_article).pack(
+            fill="x", pady=(8, 0)
+        )
+        self.import_many_button = ttk.Button(
+            actions, text=self.t("library.importMany"), command=self.import_articles
+        )
+        self.import_many_button.pack(fill="x", pady=(8, 0))
         tree_frame = tk.Frame(left, background=COLORS["surface"])
         tree_frame.pack(fill="both", expand=True)
         scrollbar = ttk.Scrollbar(tree_frame, orient="vertical")
@@ -47,17 +59,6 @@ class ArticlesPage(Page):
         scrollbar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.select_item)
-        actions = tk.Frame(left, background=COLORS["surface"])
-        actions.pack(fill="x", pady=(12, 0))
-        ttk.Button(
-            actions, text=self.t("library.new"), style="Accent.TButton", command=self.new_article
-        ).pack(side="left")
-        ttk.Button(actions, text=self.t("common.import"), command=self.import_article).pack(
-            side="left", padx=6
-        )
-        ttk.Button(actions, text=self.t("library.importMany"), command=self.import_articles).pack(
-            side="left"
-        )
 
         top_actions = tk.Frame(right, background=COLORS["surface"])
         top_actions.pack(fill="x", pady=(0, 14))
@@ -67,15 +68,17 @@ class ArticlesPage(Page):
         ttk.Button(top_actions, text=self.t("library.chapter"), command=self.add_chapter).pack(
             side="left", padx=(6, 0)
         )
-        ttk.Button(top_actions, text=self.t("library.useWriting"), command=self.to_writing).pack(
-            side="left", padx=6
-        )
-        ttk.Button(top_actions, text=self.t("library.usePrompts"), command=self.to_prompts).pack(
-            side="left"
-        )
         ttk.Button(
             top_actions, text=self.t("common.delete"), style="Danger.TButton", command=self.delete
         ).pack(side="right")
+        secondary_actions = tk.Frame(right, background=COLORS["surface"])
+        secondary_actions.pack(fill="x", pady=(0, 14))
+        ttk.Button(
+            secondary_actions, text=self.t("library.useWriting"), command=self.to_writing
+        ).pack(side="left")
+        ttk.Button(
+            secondary_actions, text=self.t("library.usePrompts"), command=self.to_prompts
+        ).pack(side="left", padx=(6, 0))
         ttk.Label(right, text=self.t("common.title"), style="CardLabel.TLabel").pack(
             anchor="w", pady=(0, 5)
         )

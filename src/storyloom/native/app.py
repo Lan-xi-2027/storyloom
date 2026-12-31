@@ -42,7 +42,9 @@ class NativeApplication:
         self.language = language_name(config.app.language)
         self.root = root or tk.Tk()
         self.root.title("StoryLoom")
-        self.root.geometry("1360x860")
+        width = min(1360, max(1080, self.root.winfo_screenwidth() - 96))
+        height = min(860, max(700, self.root.winfo_screenheight() - 120))
+        self.root.geometry(f"{width}x{height}")
         self.root.minsize(1080, 700)
         self.root.configure(background=COLORS["background"])
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -209,6 +211,7 @@ class NativeApplication:
             lightcolor=COLORS["background"],
             darkcolor=COLORS["background"],
         )
+        style.configure("Compact.TButton", padding=(6, 4))
         style.map(
             "Ghost.TButton",
             background=[("active", COLORS["surface_alt"])],

@@ -343,3 +343,42 @@ def test_native_batch_article_import_feedback_and_limits(tmp_path, monkeypatch):
         if app is not None:
             app.close()
         gc.collect()
+
+
+def test_native_batch_import_button_stays_visible_at_150_percent_dpi(tmp_path, monkeypatch):
+    """The article library actions must fit the narrow sidebar at high DPI."""
+    pytest.importorskip("tkinter")
+    import tkinter as tk
+
+    from storyloom.native.app import NativeApplication
+
+    runtime = demo_native(tmp_path, monkeypatch)
+    config = runtime.config
+    runtime.close()
+    app = None
+    try:
+        root = tk.Tk()
+        root.tk.call("tk", "scaling", 192 / 72)
+        root.focus_force = lambda: None
+        app = NativeApplication(config, root=root)
+        app.root.geometry("1102x726+20+20")
+        app.show_page("articles")
+        app.root.update_idletasks()
+        app.root.update()
+        page = app.pages["articles"]
+        button = page.import_many_button
+        assert button.cget("text") == app.t("library.importMany")
+        assert button.winfo_ismapped()
+        assert button.winfo_width() >= button.winfo_reqwidth()
+        assert button.winfo_height() >= button.winfo_reqheight()
+        assert (
+            button.winfo_rootx() + button.winfo_width() <= root.winfo_rootx() + root.winfo_width()
+        )
+        assert (
+            button.winfo_rooty() + button.winfo_height() <= root.winfo_rooty() + root.winfo_height()
+        )
+        assert page.tree.winfo_ismapped()
+    finally:
+        if app is not None:
+            app.close()
+        gc.collect()

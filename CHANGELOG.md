@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-31
+
+### Fixed
+
+- Desktop article library: the batch-import button is now always visible. New article, single import, and batch import are full-width rows above the article list, so they are no longer squeezed out of the narrow sidebar at the minimum window size or at high DPI scaling.
+- Desktop article editor: "Send to AI writing" and "Send to prompt workshop" now sit on their own row, keeping every editor action reachable in narrower windows.
+- Desktop AI writing and prompt workshop: primary controls (replace/append output, insert @mention, prompt options, and generate prompts) reflow instead of clipping when text is enlarged by 125%–150% display scaling.
+- Desktop window start-up size is clamped to the available screen so the lower controls stay reachable on smaller displays.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

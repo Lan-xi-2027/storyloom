@@ -267,3 +267,79 @@ def test_native_settings_presets_models_and_stored_key(tmp_path, monkeypatch):
         if app is not None:
             app.close()
         gc.collect()
+
+
+def test_native_batch_article_import_feedback_and_limits(tmp_path, monkeypatch):
+    pytest.importorskip("tkinter")
+    from storyloom.native import articles as native_articles
+    from storyloom.native.app import NativeApplication
+
+    runtime = demo_native(tmp_path, monkeypatch)
+    config = runtime.config
+    runtime.close()
+    app = None
+    try:
+        app = NativeApplication(config)
+        app.root.withdraw()
+        samples = tmp_path / "samples"
+        samples.mkdir()
+        (samples / "alpha.md").write_text("# Alpha\n\nFirst story.", encoding="utf-8")
+        (samples / "beta.txt").write_text("Beta story body.", encoding="utf-8")
+        (samples / "legacy.doc").write_text("Legacy word file.", encoding="utf-8")
+        (samples / "big.txt").write_text("x" * (1024 * 1024 + 1), encoding="utf-8")
+        monkeypatch.setattr(native_articles, "MAX_IMPORT_BYTES", 1024 * 1024)
+        selected = tuple(
+            str(samples / name) for name in ("alpha.md", "legacy.doc", "big.txt", "beta.txt")
+        )
+        monkeypatch.setattr(
+            native_articles.filedialog, "askopenfilenames", lambda **kwargs: selected
+        )
+        warnings: list[tuple[str, str]] = []
+        infos: list[tuple[str, str]] = []
+        errors: list[str] = []
+        monkeypatch.setattr(
+            native_articles.messagebox,
+            "showwarning",
+            lambda title, message, **kwargs: warnings.append((title, message)),
+        )
+        monkeypatch.setattr(
+            native_articles.messagebox,
+            "showinfo",
+            lambda title, message, **kwargs: infos.append((title, message)),
+        )
+        monkeypatch.setattr(app, "show_error", lambda message: errors.append(message))
+        page = app.pages["articles"]
+        app.show_page("articles")
+        before = len(app.runtime.articles.list())
+        page.import_articles()
+        assert not errors
+        assert len(app.runtime.articles.list()) == before + 2
+        assert page.current is not None
+        assert page.current["title"] == "Alpha"
+        assert len(warnings) == 1 and not infos
+        title, message = warnings[0]
+        assert title == app.t("library.importMany")
+        prefix = app.t("library.importPartial").format(imported=2, failed=2, details="")
+        assert message.startswith(prefix)
+        assert "legacy.doc:" in message
+        assert "big.txt:" in message
+
+        monkeypatch.setattr(native_articles, "MAX_IMPORT_FILES", 1)
+        page.import_articles()
+        assert errors == [app.t("library.importTooMany").format(limit=1)]
+        assert len(app.runtime.articles.list()) == before + 2
+
+        monkeypatch.setattr(native_articles, "MAX_IMPORT_BYTES", 10 * 1024 * 1024)
+        monkeypatch.setattr(native_articles, "MAX_IMPORT_FILES", 50)
+        monkeypatch.setattr(
+            native_articles.filedialog,
+            "askopenfilenames",
+            lambda **kwargs: (str(samples / "alpha.md"),),
+        )
+        page.import_articles()
+        assert len(infos) == 1
+        assert infos[0][1] == app.t("library.importDone").format(count=1)
+    finally:
+        if app is not None:
+            app.close()
+        gc.collect()

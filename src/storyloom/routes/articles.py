@@ -5,8 +5,13 @@ from __future__ import annotations
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
-from storyloom.security import read_limited, safe_filename
-from storyloom.services.articles import ArticleService, decode_text, import_title
+from storyloom.security import SecurityError, read_limited
+from storyloom.services.articles import (
+    MAX_IMPORT_FILES,
+    ArticleService,
+    decode_text,
+    import_title,
+)
 
 router = APIRouter(prefix="/api/articles", tags=["articles"])
 
@@ -44,6 +49,13 @@ def service(request: Request) -> ArticleService:
     return ArticleService(request.app.state.database)
 
 
+def upload_filename(value: str | None, fallback: str = "article.txt") -> str:
+    """Keep the original filename (including non-ASCII) for titles and suffix checks."""
+    name = (value or fallback).replace("\\", "/").rsplit("/", 1)[-1].strip()
+    name = name.replace("\x00", "")
+    return name[:200] or fallback
+
+
 @router.get("")
 def articles(request: Request, q: str = "") -> dict:
     return {"items": service(request).list(q[:200])}
@@ -58,17 +70,40 @@ def create_article(payload: ArticleInput, request: Request) -> dict:
 async def import_article(
     request: Request, file: UploadFile = File(...), title: str | None = Form(default=None)
 ) -> dict:
-    filename = safe_filename(file.filename or "article.txt", "article.txt")
-    if not filename.lower().endswith((".md", ".txt", ".docx")):
-        raise HTTPException(
-            status_code=415, detail="Only .md, .txt, and .docx files are supported."
-        )
-    content = await read_limited(file)
+    filename = upload_filename(file.filename)
     try:
+        content = await read_limited(file)
         text, fmt = decode_text(content, filename)
+    except SecurityError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return service(request).create(title or import_title(filename, text), text, fmt)
+
+
+@router.post("/import-batch", status_code=201)
+async def import_articles(request: Request, files: list[UploadFile] = File(...)) -> dict:
+    if not files:
+        raise HTTPException(status_code=422, detail="No files were uploaded.")
+    if len(files) > MAX_IMPORT_FILES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"No more than {MAX_IMPORT_FILES} files can be imported at once.",
+        )
+    importer = service(request)
+    imported: list[dict] = []
+    failed: list[dict[str, str]] = []
+    for upload in files:
+        filename = upload_filename(upload.filename)
+        try:
+            content = await read_limited(upload)
+        except SecurityError as exc:
+            failed.append({"filename": filename, "error": exc.detail})
+            continue
+        result = importer.import_files([(filename, content)])
+        imported.extend(result["imported"])
+        failed.extend(result["failed"])
+    return {"imported": imported, "failed": failed}
 
 
 @router.get("/{article_id}")

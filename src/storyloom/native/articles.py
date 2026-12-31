@@ -7,7 +7,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Any
 
-from storyloom.services.articles import decode_text, import_title
+from storyloom.security import MAX_IMPORT_BYTES
+from storyloom.services.articles import MAX_IMPORT_FILES, decode_text, import_title
 
 from .widgets import COLORS, FONT_FAMILY, Card, Page, get_text, labeled_text, set_text
 
@@ -53,6 +54,9 @@ class ArticlesPage(Page):
         ).pack(side="left")
         ttk.Button(actions, text=self.t("common.import"), command=self.import_article).pack(
             side="left", padx=6
+        )
+        ttk.Button(actions, text=self.t("library.importMany"), command=self.import_articles).pack(
+            side="left"
         )
 
         top_actions = tk.Frame(right, background=COLORS["surface"])
@@ -109,7 +113,7 @@ class ArticlesPage(Page):
     def import_article(self) -> None:
         filename = filedialog.askopenfilename(
             parent=self,
-            filetypes=[("Text documents", "*.md *.txt *.docx"), ("All files", "*.*")],
+            filetypes=[("Text documents", "*.md *.txt *.docx *.docm"), ("All files", "*.*")],
         )
         if not filename:
             return
@@ -124,6 +128,67 @@ class ArticlesPage(Page):
             return
         self.refresh_list(article["id"])
         self.load_article(article["id"])
+
+    def import_articles(self) -> None:
+        filenames = filedialog.askopenfilenames(
+            parent=self,
+            filetypes=[("Text documents", "*.md *.txt *.docx *.docm"), ("All files", "*.*")],
+        )
+        if not filenames:
+            return
+        if len(filenames) > MAX_IMPORT_FILES:
+            self.app.show_error(self.t("library.importTooMany").format(limit=MAX_IMPORT_FILES))
+            return
+        files: list[tuple[str, bytes]] = []
+        failed: list[dict[str, str]] = []
+        for filename in filenames:
+            path = Path(filename)
+            try:
+                if path.stat().st_size > MAX_IMPORT_BYTES:
+                    failed.append(
+                        {
+                            "filename": path.name,
+                            "error": self.t("library.importTooLarge").format(
+                                limit=MAX_IMPORT_BYTES // (1024 * 1024)
+                            ),
+                        }
+                    )
+                    continue
+                files.append((path.name, path.read_bytes()))
+            except OSError as exc:
+                failed.append({"filename": path.name, "error": str(exc)})
+        imported: list[dict[str, Any]] = []
+        if files:
+            result = self.runtime.articles.import_files(files)
+            imported = result["imported"]
+            failed.extend(result["failed"])
+        if imported:
+            self.refresh_list(imported[0]["id"])
+            self.load_article(imported[0]["id"])
+        self._report_import(imported, failed)
+
+    def _report_import(self, imported: list[dict[str, Any]], failed: list[dict[str, str]]) -> None:
+        title = self.t("library.importMany")
+        if not failed:
+            messagebox.showinfo(
+                title,
+                self.t("library.importDone").format(count=len(imported)),
+                parent=self,
+            )
+            return
+        lines = [f"{item['filename']}: {item['error']}" for item in failed[:5]]
+        remaining = len(failed) - len(lines)
+        if remaining > 0:
+            lines.append(self.t("library.importMoreFailures").format(count=remaining))
+        messagebox.showwarning(
+            title,
+            self.t("library.importPartial").format(
+                imported=len(imported),
+                failed=len(failed),
+                details="\n".join(lines),
+            ),
+            parent=self,
+        )
 
     def select_item(self, _event: tk.Event | None = None) -> None:
         selection = self.tree.selection()

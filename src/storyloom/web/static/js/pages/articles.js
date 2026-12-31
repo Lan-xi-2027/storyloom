@@ -7,7 +7,8 @@ export async function articlesPage() {
   app.innerHTML = `
     <div class="page-heading"><div><h1>${t('articles.title')}</h1><p>${t('articles.subtitle')}</p></div>
       <div class="actions"><button id="new-article" class="primary">${icon('plus')}${t('articles.new')}</button>
-      <label class="button file-button">${icon('upload')}${t('articles.import')}<input id="import-article" type="file" accept=".md,.txt,.docx" hidden></label></div></div>
+      <label class="button file-button">${icon('upload')}${t('articles.import')}<input id="import-article" type="file" accept=".md,.txt,.docx,.docm" hidden></label>
+      <label class="button file-button">${icon('upload')}${t('articles.importBatch')}<input id="import-batch" type="file" multiple accept=".md,.txt,.docx,.docm" hidden></label></div></div>
     <div class="toolbar"><input id="article-search" type="search" placeholder="${t('common.search')}" aria-label="${t('common.search')}"></div>
     <section id="article-list" class="article-grid">${renderList(data.items)}</section>`;
   document.querySelector('#new-article').addEventListener('click', () => editArticle());
@@ -16,14 +17,48 @@ export async function articlesPage() {
     document.querySelector('#article-list').innerHTML = renderList(result.items);
   }, 200));
   document.querySelector('#import-article').addEventListener('change', async event => {
-    const file = event.target.files[0];
+    const input = event.target;
+    const file = input.files[0];
     if (!file) return;
     const form = new FormData(); form.append('file', file);
     try {
       const article = await api('/api/articles/import', { method: 'POST', body: form });
       location.hash = `editor/${article.id}`;
     } catch (error) { notify(error.message, true); }
+    finally { input.value = ''; }
   });
+  document.querySelector('#import-batch').addEventListener('change', async event => {
+    const input = event.target;
+    const files = Array.from(input.files || []);
+    if (!files.length) return;
+    const form = new FormData();
+    files.forEach(file => form.append('files', file));
+    input.disabled = true;
+    try {
+      const result = await api('/api/articles/import-batch', { method: 'POST', body: form });
+      const imported = result.imported || [];
+      const failed = result.failed || [];
+      if (imported.length) {
+        const list = await api('/api/articles');
+        document.querySelector('#article-list').innerHTML = renderList(list.items);
+      }
+      if (failed.length) notify(batchFailureMessage(imported.length, failed), true);
+      else notify(t('articles.batchImported', { count: imported.length }));
+    } catch (error) { notify(error.message, true); }
+    finally { input.disabled = false; input.value = ''; }
+  });
+}
+
+function batchFailureMessage(imported, failed) {
+  const lines = failed.slice(0, 3).map(item => {
+    const reason = typeof item.error === 'string' && item.error ? item.error : t('common.error');
+    return `${item.filename || '?'}: ${reason}`;
+  });
+  if (failed.length > 3) lines.push(t('articles.batchMoreFailures', { count: failed.length - 3 }));
+  const details = lines.join('; ');
+  return imported
+    ? t('articles.batchPartial', { imported, failed: failed.length, details })
+    : t('articles.batchFailed', { failed: failed.length, details });
 }
 
 function renderList(items) {

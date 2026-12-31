@@ -4,14 +4,14 @@
 
 [简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
 
-> **v0.3.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+> **v0.4.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
 
 <!-- Add a screenshot or short demo GIF here before publishing. Do not include private writing, local paths, or API keys. -->
 ![Screenshot placeholder](docs/screenshot-placeholder.svg)
 
 ## Features
 
-- **Article library:** create, search, read, edit, and organize chapters; import pasted text, Markdown, TXT, and optional DOCX.
+- **Article library:** create, search, read, edit, and organize chapters; single or batch import pasted text, Markdown, TXT, and DOCX/DOCM without extra packages.
 - **AI writing:** continue or rewrite with streaming output and cancellation through OpenAI-compatible or Anthropic APIs; bring character profiles in by selection or `@name`.
 - **Character profiles:** extract named characters from your saved articles with the configured LLM, edit dossiers by hand, and reference them during writing.
 - **Quick provider setup (desktop):** local (Ollama, LM Studio, llama.cpp) and commercial (OpenAI, DeepSeek, Moonshot, OpenRouter, SiliconFlow, DashScope, Zhipu, Anthropic) presets, one-click model-list fetch, and DPAPI-encrypted key storage.
@@ -28,7 +28,7 @@
 
 ### Windows desktop app (no Python required)
 
-Download and extract [`StoryLoom-0.3.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.3.0/StoryLoom-0.3.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-0.4.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.4.0/StoryLoom-0.4.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
 
 This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, character profiles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. API keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json`, never in `config.toml` or backups. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 
@@ -53,7 +53,7 @@ python -m pip install -e .
 storyloom demo
 ```
 
-For DOCX imports, install `storyloom[docx]` (or `.[docx]` from a source checkout).
+DOCX/DOCM imports work out of the box; legacy `.doc` files must be saved as `.docx` first.
 
 ### One-command scripts
 

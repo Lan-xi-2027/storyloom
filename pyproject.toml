@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "storyloom"
-version = "0.3.0"
+version = "0.4.0"
 description = "A local-first writing workbench with an article library, AI writing, and an image-prompt workshop."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -35,7 +35,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-docx = ["python-docx>=1.1,<2"]
 desktop = [
   "Pillow>=11,<13; sys_platform == 'win32'",
 ]

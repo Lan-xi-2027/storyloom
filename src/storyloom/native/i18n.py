@@ -51,6 +51,24 @@ TEXT = {
     "library.select": ("Select an article first.", "请先选择文章。"),
     "library.useWriting": ("Send to AI writing", "发送到 AI 写作"),
     "library.usePrompts": ("Send to prompt workshop", "发送到提示词工坊"),
+    "library.importMany": ("Batch import", "批量导入"),
+    "library.importDone": ("Imported {count} article(s).", "已导入 {count} 篇文章。"),
+    "library.importPartial": (
+        "Imported {imported} article(s); {failed} failed:\n{details}",
+        "已导入 {imported} 篇文章，{failed} 篇失败：\n{details}",
+    ),
+    "library.importTooMany": (
+        "Select at most {limit} files at once.",
+        "一次最多选择 {limit} 个文件。",
+    ),
+    "library.importTooLarge": (
+        "The file is larger than {limit} MiB.",
+        "文件超过 {limit} MiB 上限。",
+    ),
+    "library.importMoreFailures": (
+        "…and {count} more failure(s).",
+        "……另有 {count} 条失败未列出。",
+    ),
     "writing.subtitle": (
         "Continue or rewrite with streaming output and cancellation.",
         "流式续写或改写，可随时中断。",

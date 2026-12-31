@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
+### Added
+
+- Batch article import in both the desktop article library and the web interface: select up to 50 `.md`, `.txt`, `.docx`, or `.docm` files at once and see a per-file success/failure summary.
+- `POST /api/articles/import-batch` returns imported articles and per-file errors.
+
+### Changed
+
+- DOCX/DOCM text extraction now uses only the Python standard library (ZIP + WordprocessingML), including paragraphs, line breaks, and tables; it no longer requires the optional `python-docx` package. The `storyloom[docx]` extra was removed.
+- Non-ASCII upload filenames are preserved for import titles and extension checks instead of being sanitized down to the suffix.
+
+### Fixed
+
+- Importing a `.docx` file from the portable Windows build failed with a missing `python-docx` dependency; Word documents now import normally.
+- Web import rejected Chinese-named `.docx`/`.md`/`.txt` files because the sanitized filename lost its extension.
+- Legacy `.doc` files now report a clear message asking for conversion to `.docx`.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added

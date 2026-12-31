@@ -22,6 +22,32 @@ def test_i18n_catalogs_have_identical_keys():
             assert key in english, f"Missing i18n key {key} in {path.name}"
 
 
+def test_articles_page_wires_batch_import():
+    source = (WEB / "static" / "js" / "pages" / "articles.js").read_text(encoding="utf-8")
+    assert "/api/articles/import-batch" in source
+    assert re.search(r"append\(\s*'files'\s*,", source)
+    batch = re.search(r'<input[^>]*id="import-batch"[^>]*>', source)
+    single = re.search(r'<input[^>]*id="import-article"[^>]*>', source)
+    assert batch and "multiple" in batch.group(0) and ".docm" in batch.group(0)
+    assert single and ".docm" in single.group(0)
+
+
+def test_batch_import_catalog_entries():
+    catalogs = WEB.parent / "i18n"
+    keys = {
+        "articles.importBatch",
+        "articles.batchImported",
+        "articles.batchPartial",
+        "articles.batchFailed",
+        "articles.batchMoreFailures",
+    }
+    for name in ("en-US.json", "zh-CN.json"):
+        catalog = json.loads((catalogs / name).read_text(encoding="utf-8"))
+        assert keys <= catalog.keys(), name
+        for key in keys - {"articles.importBatch"}:
+            assert re.search(r"\{[a-z]+\}", catalog[key]), (name, key)
+
+
 def test_all_javascript_module_imports_resolve():
     for path in (WEB / "static" / "js").rglob("*.js"):
         source = path.read_text(encoding="utf-8")

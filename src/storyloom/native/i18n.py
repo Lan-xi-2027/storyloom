@@ -37,6 +37,7 @@ TEXT = {
     "common.none": ("None", "无"),
     "common.demo": ("Offline demo", "离线演示"),
     "common.browse": ("Browse…", "浏览…"),
+    "status.model": ("Model: {model}", "模型：{model}"),
     "library.subtitle": (
         "Write, organize, search, and import your articles.",
         "写作、整理、搜索并导入文章。",
@@ -44,6 +45,7 @@ TEXT = {
     "library.new": ("New article", "新建文章"),
     "library.chapter": ("Add chapter", "添加章节"),
     "library.articles": ("Articles", "文章"),
+    "library.count": ("{count} article(s)", "共 {count} 篇"),
     "library.chapters": ("Chapters", "章节"),
     "library.empty": (
         "Create an article or import a text file to begin.",
@@ -155,6 +157,7 @@ TEXT = {
     ),
     "characters.new": ("New character", "新建角色"),
     "characters.list": ("Characters", "角色列表"),
+    "characters.count": ("{count} character(s)", "共 {count} 位"),
     "characters.extract": ("Generate profiles", "批量生成角色档案"),
     "characters.fromArticle": ("Source article", "提取来源"),
     "characters.chooseArticles": (
@@ -238,6 +241,7 @@ TEXT = {
     "relations.add": ("Add relationship", "添加关系"),
     "relations.delete": ("Delete selected", "删除所选"),
     "relations.list": ("Relationships", "关系列表"),
+    "relations.count": ("{count} relationship(s)", "共 {count} 条"),
     "relations.hint": (
         "Click a node to select it; double-click to open its character profile. "
         "Select a row to read its detail.",
@@ -308,6 +312,11 @@ TEXT = {
     "prompts.styleEn": ("Style (English)", "风格（英文）"),
     "prompts.translation": ("Chinese reference", "中文对照"),
     "prompts.final": ("Final assembled prompt", "最终组合提示词"),
+    "prompts.tabPositive": ("Positive", "正面"),
+    "prompts.tabNegative": ("Negative", "负面"),
+    "prompts.tabStyle": ("Style", "风格"),
+    "prompts.tabReference": ("Chinese reference", "中文对照"),
+    "prompts.tabFinal": ("Final", "最终"),
     "prompts.saveItem": ("Save prompt edits", "保存提示词修改"),
     "prompts.generateImage": ("Generate image", "生成图片"),
     "prompts.exportRun": ("Export this run", "导出本组提示词"),
@@ -320,6 +329,7 @@ TEXT = {
         "生成、查看、重试并打开本地图片。",
     ),
     "images.open": ("Open image", "打开图片"),
+    "images.id": ("ID", "编号"),
     "images.openFolder": ("Open data folder", "打开数据文件夹"),
     "images.retry": ("Retry generation", "重试生成"),
     "images.status": ("Status", "状态"),

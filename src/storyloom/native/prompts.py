@@ -7,7 +7,16 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 from typing import Any
 
-from .widgets import COLORS, Card, Page, get_text, labeled_text, set_text, text_widget
+from .widgets import (
+    COLORS,
+    Card,
+    Page,
+    get_text,
+    labeled_text,
+    section_title,
+    set_text,
+    text_widget,
+)
 
 SIZES = {"1024 × 1024": (1024, 1024), "832 × 1216": (832, 1216), "1216 × 832": (1216, 832)}
 
@@ -63,14 +72,27 @@ class PromptsPage(Page):
         editor = editor_card.body
         top_history = tk.Frame(history, background=COLORS["surface"])
         top_history.pack(fill="x")
-        ttk.Label(top_history, text=self.t("prompts.history"), style="CardTitle.TLabel").pack(
-            side="left"
-        )
+        section_title(top_history, self.t("prompts.history")).pack(side="left")
         ttk.Button(
-            top_history, text="↻", style="Compact.TButton", command=self.refresh_history
+            top_history,
+            text="↻",
+            width=2,
+            style="Compact.TButton",
+            command=self.refresh_history,
         ).pack(side="right")
-        self.history = ttk.Treeview(history, show="tree", selectmode="browse", height=18)
-        self.history.pack(fill="both", expand=True, pady=(8, 0))
+        history_frame = tk.Frame(history, background=COLORS["surface"])
+        history_frame.pack(fill="both", expand=True, pady=(8, 0))
+        history_scroll = ttk.Scrollbar(history_frame, orient="vertical")
+        self.history = ttk.Treeview(
+            history_frame,
+            show="tree",
+            selectmode="browse",
+            height=18,
+            yscrollcommand=history_scroll.set,
+        )
+        history_scroll.configure(command=self.history.yview)
+        history_scroll.pack(side="right", fill="y")
+        self.history.pack(side="left", fill="both", expand=True)
         self.history.bind("<<TreeviewSelect>>", self.select_history)
 
         scene_bar = tk.Frame(editor, background=COLORS["surface"])
@@ -89,12 +111,12 @@ class PromptsPage(Page):
         reference_frame, self.reference = labeled_text(
             tabs, self.t("prompts.translation"), height=8
         )
-        tabs.add(positive_frame, text="Positive")
-        tabs.add(negative_frame, text="Negative")
-        tabs.add(style_frame, text="Style")
-        tabs.add(reference_frame, text="中文对照")
+        tabs.add(positive_frame, text=self.t("prompts.tabPositive"))
+        tabs.add(negative_frame, text=self.t("prompts.tabNegative"))
+        tabs.add(style_frame, text=self.t("prompts.tabStyle"))
+        tabs.add(reference_frame, text=self.t("prompts.tabReference"))
         final_frame, self.final = labeled_text(tabs, self.t("prompts.final"), height=8)
-        tabs.add(final_frame, text="Final")
+        tabs.add(final_frame, text=self.t("prompts.tabFinal"))
         bottom = tk.Frame(editor, background=COLORS["surface"])
         ttk.Button(bottom, text=self.t("common.copy"), command=self.copy_final).pack(side="left")
         self.english_only = tk.BooleanVar(value=False)

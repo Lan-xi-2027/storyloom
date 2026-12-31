@@ -12,12 +12,18 @@ _SMART_QUOTES = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'"}) 
 
 
 def extract_json(text: str) -> str:
-    stripped = _FENCE.sub("", text.strip()).strip()
+    raw = "" if text is None else str(text)
+    stripped = _FENCE.sub("", raw.strip()).strip()
+    if not stripped:
+        raise ValueError(
+            "The model returned an empty response instead of a JSON object "
+            "(the output budget may have been exhausted by reasoning)."
+        )
     if stripped.startswith("{") and stripped.endswith("}"):
         return stripped
     start = stripped.find("{")
     if start < 0:
-        raise ValueError("No JSON object found in the model response.")
+        raise ValueError("The model response did not contain any JSON object.")
     depth = 0
     in_string = False
     escaped = False
@@ -38,7 +44,7 @@ def extract_json(text: str) -> str:
                 depth -= 1
                 if depth == 0:
                     return stripped[start : index + 1]
-    raise ValueError("The JSON object is incomplete.")
+    raise ValueError("The JSON object in the model response is incomplete (it was cut off).")
 
 
 def _salvage_incomplete(text: str) -> dict[str, Any] | None:
@@ -94,10 +100,11 @@ def _salvage_incomplete(text: str) -> dict[str, Any] | None:
 
 
 def repair_json(text: str) -> dict[str, Any]:
+    raw = "" if text is None else str(text)
     try:
-        candidate = extract_json(text).translate(_SMART_QUOTES)
+        candidate = extract_json(raw).translate(_SMART_QUOTES)
     except ValueError:
-        salvaged = _salvage_incomplete(text)
+        salvaged = _salvage_incomplete(raw)
         if salvaged is None:
             raise
         return salvaged
@@ -108,7 +115,9 @@ def repair_json(text: str) -> dict[str, Any]:
         try:
             result = json.loads(candidate)
         except json.JSONDecodeError as exc:
-            raise ValueError(f"Invalid model JSON: {exc.msg} at line {exc.lineno}.") from exc
+            raise ValueError(
+                f"The model returned invalid JSON: {exc.msg} at line {exc.lineno}."
+            ) from exc
     if not isinstance(result, dict):
         raise ValueError("The model response must be a JSON object.")
     return result

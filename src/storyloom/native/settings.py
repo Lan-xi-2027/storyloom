@@ -13,7 +13,7 @@ from storyloom.desktop.config import desktop_config, save_desktop_config
 from storyloom.desktop.state import set_demo
 from storyloom.providers.llm.catalog import preset_entries, preset_for
 
-from .widgets import COLORS, Card, Page, ScrollableFrame
+from .widgets import COLORS, Card, Page, ScrollableFrame, section_title
 
 CATEGORY_LABELS = {
     "zh-CN": {"commercial": "商用", "local": "本地", "custom": "自定义"},
@@ -63,10 +63,8 @@ class SettingsPage(Page):
         self, body: tk.Frame, current: StoryConfig, current_display: str
     ) -> None:
         header = tk.Frame(body, background=COLORS["surface"])
-        header.pack(fill="x", pady=(0, 2))
-        ttk.Label(header, text=self.t("settings.llmSection"), style="CardTitle.TLabel").pack(
-            side="left"
-        )
+        header.pack(fill="x", pady=(0, 4))
+        section_title(header, self.t("settings.llmSection")).pack(side="left")
         ttk.Label(header, text=self.t("settings.presetHint"), style="CardMuted.TLabel").pack(
             side="right"
         )
@@ -146,9 +144,7 @@ class SettingsPage(Page):
         self._update_key_status()
 
     def _build_image_section(self, body: tk.Frame, current: StoryConfig) -> None:
-        ttk.Label(body, text=self.t("settings.imageSection"), style="CardTitle.TLabel").pack(
-            anchor="w", pady=(0, 8)
-        )
+        section_title(body, self.t("settings.imageSection")).pack(anchor="w", pady=(0, 10))
         grid = tk.Frame(body, background=COLORS["surface"])
         grid.pack(fill="x")
         grid.columnconfigure(1, weight=1)
@@ -168,9 +164,7 @@ class SettingsPage(Page):
         self.image_url.grid(row=1, column=1, sticky="ew", pady=5)
 
     def _build_interface_section(self, body: tk.Frame, current: StoryConfig) -> None:
-        ttk.Label(body, text=self.t("settings.interfaceSection"), style="CardTitle.TLabel").pack(
-            anchor="w", pady=(0, 8)
-        )
+        section_title(body, self.t("settings.interfaceSection")).pack(anchor="w", pady=(0, 10))
         grid = tk.Frame(body, background=COLORS["surface"])
         grid.pack(fill="x")
         grid.columnconfigure(1, weight=1)
@@ -194,9 +188,7 @@ class SettingsPage(Page):
     def _build_backup_section(self, body: tk.Frame) -> None:
         header = tk.Frame(body, background=COLORS["surface"])
         header.pack(fill="x", pady=(0, 8))
-        ttk.Label(header, text=self.t("settings.backupSection"), style="CardTitle.TLabel").pack(
-            side="left"
-        )
+        section_title(header, self.t("settings.backupSection")).pack(side="left")
         buttons = tk.Frame(body, background=COLORS["surface"])
         buttons.pack(fill="x")
         ttk.Button(buttons, text=self.t("settings.backup"), command=self.export_backup).pack(
@@ -217,7 +209,8 @@ class SettingsPage(Page):
             os.environ.get(self.runtime.config.llm.api_key_env)
         )
         self.key_status.configure(
-            text=self.t("settings.apiKeyStored") if present else self.t("settings.apiKeyMissing")
+            text=self.t("settings.apiKeyStored") if present else self.t("settings.apiKeyMissing"),
+            style="Ok.TLabel" if present else "Warn.TLabel",
         )
 
     def _preset_selected(self, _event: tk.Event | None = None) -> None:

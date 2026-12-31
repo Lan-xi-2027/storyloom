@@ -4,7 +4,7 @@ StoryLoom's Windows distribution is a **pure native Tk desktop application**. It
 
 ## Run the portable application
 
-1. Download [`StoryLoom-0.6.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.6.0/StoryLoom-0.6.0-windows-x64-portable.zip).
+1. Download [`StoryLoom-0.6.1-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.6.1/StoryLoom-0.6.1-windows-x64-portable.zip).
 2. Extract the ZIP and open the `StoryLoom` folder.
 3. Run `StoryLoom.exe`. Python, Node, and WebView2 are not required.
 4. The article library opens directly. To explore without configuration, choose **Settings → Use offline demo**.

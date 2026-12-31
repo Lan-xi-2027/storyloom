@@ -26,6 +26,17 @@ class ChatResult:
     tool_calls: list[ToolCall] = field(default_factory=list)
 
 
+class CompletionText(str):
+    """Non-streaming reply text that also records the provider finish reason."""
+
+    finish_reason: str | None
+
+    def __new__(cls, text: str = "", finish_reason: str | None = None) -> CompletionText:
+        instance = super().__new__(cls, text)
+        instance.finish_reason = finish_reason
+        return instance
+
+
 def parse_tool_arguments(raw: Any) -> dict[str, Any]:
     """Accept dict or JSON-string arguments; never raise on malformed model output."""
     if isinstance(raw, dict):

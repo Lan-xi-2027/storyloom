@@ -13,27 +13,36 @@ from typing import Any
 FONT_FAMILY = "Microsoft YaHei UI"
 
 COLORS = {
-    "background": "#f4f5fa",
+    "background": "#f3f4fb",
     "surface": "#ffffff",
-    "surface_alt": "#f8f9fd",
-    "sidebar": "#15172c",
-    "sidebar_hover": "#1d2040",
-    "sidebar_active": "#2a2d55",
-    "sidebar_text": "#d5d8ee",
-    "sidebar_muted": "#8d92b5",
-    "ink": "#161a33",
-    "muted": "#667085",
-    "subtle": "#98a0b3",
+    "surface_alt": "#f7f8fe",
+    "surface_soft": "#eef1fa",
+    "sidebar": "#12142a",
+    "sidebar_hover": "#1c1f40",
+    "sidebar_active": "#282c5c",
+    "sidebar_text": "#d6d9ee",
+    "sidebar_muted": "#8b91b4",
+    "sidebar_line": "#242746",
+    "ink": "#171a33",
+    "muted": "#616882",
+    "subtle": "#99a0b7",
     "accent": "#5b5bd6",
-    "accent_hover": "#4949c4",
-    "accent_soft": "#eceafe",
-    "line": "#e4e7f0",
-    "line_strong": "#ccd2e2",
-    "danger": "#d14343",
-    "danger_hover": "#b53535",
-    "danger_soft": "#fdecec",
-    "success": "#15803d",
-    "selection": "#e4e2ff",
+    "accent_hover": "#4b4bc6",
+    "accent_pressed": "#3f3fb2",
+    "accent_soft": "#ecebff",
+    "accent_ink": "#3b3bb4",
+    "line": "#e5e8f2",
+    "line_strong": "#cdd3e4",
+    "card_shadow": "#e1e5f1",
+    "danger": "#d24747",
+    "danger_hover": "#b93a3a",
+    "danger_soft": "#fdeeee",
+    "success": "#17864a",
+    "success_soft": "#e8f7ef",
+    "warning": "#b45309",
+    "warning_soft": "#fef3e2",
+    "selection": "#e2e0ff",
+    "selection_ink": "#2d2d94",
 }
 
 NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
@@ -64,12 +73,13 @@ def text_widget(parent: tk.Misc, *, height: int = 8, wrap: str = "word") -> tk.T
         foreground=COLORS["ink"],
         insertbackground=COLORS["ink"],
         selectbackground=COLORS["selection"],
-        selectforeground=COLORS["ink"],
+        selectforeground=COLORS["selection_ink"],
+        selectborderwidth=0,
         font=(FONT_FAMILY, 10),
-        padx=12,
-        pady=10,
-        spacing1=3,
-        spacing3=5,
+        padx=14,
+        pady=12,
+        spacing1=4,
+        spacing3=6,
     )
     return widget
 
@@ -92,19 +102,37 @@ def get_text(widget: tk.Text) -> str:
 
 
 class Card(tk.Frame):
-    """White surface panel with a subtle one-pixel border and padded body."""
+    """White surface panel with a soft bottom shadow and padded body."""
 
     def __init__(self, parent: tk.Misc, *, padding: int = 18, **kwargs: Any):
         super().__init__(
             parent,
-            background=COLORS["surface"],
-            highlightbackground=COLORS["line"],
-            highlightthickness=1,
+            background=COLORS["card_shadow"],
             bd=0,
+            highlightthickness=0,
             **kwargs,
         )
-        self.body = tk.Frame(self, background=COLORS["surface"])
+        self.surface = tk.Frame(
+            self,
+            background=COLORS["surface"],
+            highlightbackground=COLORS["line"],
+            highlightcolor=COLORS["line"],
+            highlightthickness=1,
+            bd=0,
+        )
+        self.surface.pack(fill="both", expand=True, pady=(0, 3))
+        self.body = tk.Frame(self.surface, background=COLORS["surface"])
         self.body.pack(fill="both", expand=True, padx=padding, pady=padding)
+
+
+def section_title(parent: tk.Misc, text: str) -> tk.Frame:
+    """Card heading with a short accent bar to make sections easy to scan."""
+    holder = tk.Frame(parent, background=COLORS["surface"])
+    tk.Frame(holder, background=COLORS["accent"], width=3, height=15).pack(
+        side="left", padx=(0, 8), pady=1
+    )
+    ttk.Label(holder, text=text, style="CardTitle.TLabel").pack(side="left")
+    return holder
 
 
 class ScrollableFrame(tk.Frame):
@@ -169,7 +197,7 @@ class NavButton(tk.Frame):
             width=2,
             anchor="center",
         )
-        self.icon.pack(side="left", padx=(10, 4), pady=pady)
+        self.icon.pack(side="left", padx=(11, 5), pady=pady)
         self.label = tk.Label(
             self,
             text=text,
@@ -245,8 +273,14 @@ class Page(ttk.Frame):
         raise NotImplementedError
 
     def heading(self, title: str, subtitle: str) -> None:
-        ttk.Label(self, text=title, style="Title.TLabel").pack(anchor="w")
-        ttk.Label(self, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(6, 20))
+        header = tk.Frame(self, background=COLORS["background"])
+        header.pack(fill="x", pady=(0, 20))
+        strip = tk.Frame(header, background=COLORS["accent"], width=4)
+        strip.pack(side="left", fill="y", padx=(0, 14))
+        texts = tk.Frame(header, background=COLORS["background"])
+        texts.pack(side="left", fill="x", expand=True)
+        ttk.Label(texts, text=title, style="Title.TLabel").pack(anchor="w")
+        ttk.Label(texts, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(3, 0))
 
     def run_background(
         self,

@@ -1,4 +1,4 @@
-StoryLoom 0.3.0 - Windows native portable application
+StoryLoom 0.6.1 - Windows native portable application
 ====================================================
 
 Run StoryLoom.exe. Python, Node, and WebView2 are not required.
@@ -6,11 +6,11 @@ Keep the entire StoryLoom folder together. The native article library opens dire
 Choose Settings -> Use offline demo to explore without an API key.
 Closing the native window stops background workers and exits the application.
 
-The 0.3.0 native interface adds a character-profile workspace: extract named
-characters from your saved articles with your configured model, edit their
-dossiers, and reference them while writing (select them or type @Name in the
-instructions box). The redesigned interface also offers local and commercial
-provider presets, one-click model-list fetch, and encrypted key storage.
+This build includes article/chapter editing, streaming AI writing, a tool-calling
+creative assistant, character profiles, a relationship network, AI character
+deduplication, a bilingual prompt workshop, style templates, and an image
+library. Local and commercial provider presets, one-click model-list fetch, and
+encrypted key storage are available in Settings.
 
 This is a native Tk desktop application. It does not open a browser, embed WebView,
 start an HTTP server, or listen on a network port.

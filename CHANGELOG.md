@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-31
+
+### Fixed
+
+- **Structured JSON replies from reasoning models.** Character extraction, relationship mapping, AI character merging, and prompt generation now disable DeepSeek reasoning (`thinking: {"type": "disabled"}`) and request JSON output for structured calls, so hidden reasoning tokens can no longer consume the whole output budget and leave an empty reply. Calls retry once after an empty, unparseable, or wrongly shaped reply (with a larger output budget), and a final failure now explains the cause in English and Chinese instead of showing `No JSON object found in the model response.`
+- **Empty or missing completion content** is no longer converted to the literal text `None`; the provider finish reason is carried into diagnostics.
+- **Minimum-height sidebar**: the footer badge and version label stay fully visible at 1080×700.
+
+### Changed
+
+- **Refreshed native desktop UI**: deeper indigo palette, soft card elevation, accent page headers and section titles, slimmer scrollbars, restyled buttons, inputs, tabs and checkboxes, a round brand mark, and a status bar showing the active model and status dot.
+- **Lists and editors**: article and character lists show live counts, image rows show their IDs, prompt tabs are localized, and prompt history has its own scrollbar.
+- **Relationship graph**: node monograms and soft shadows, directional arrowheads, a dotted background grid, selected-edge highlighting, and a relationship counter.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

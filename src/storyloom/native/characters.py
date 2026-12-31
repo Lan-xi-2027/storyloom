@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Any
 
-from .widgets import COLORS, Card, Page, get_text, set_text, text_widget
+from .widgets import COLORS, Card, Page, get_text, section_title, set_text, text_widget
 
 TEXT_FIELDS = (
     "summary",
@@ -66,7 +66,11 @@ class CharactersPage(Page):
         left = left_card.body
         right = right_card.body
 
-        ttk.Label(left, text=self.t("characters.list"), style="CardTitle.TLabel").pack(anchor="w")
+        list_header = tk.Frame(left, background=COLORS["surface"])
+        list_header.pack(fill="x")
+        section_title(list_header, self.t("characters.list")).pack(side="left")
+        self.count_label = ttk.Label(list_header, text="", style="CardMuted.TLabel")
+        self.count_label.pack(side="right")
         self.search = ttk.Entry(left, width=18)
         self.search.pack(fill="x", pady=(10, 10))
         self.search.bind("<Return>", lambda _event: self.refresh_list())
@@ -141,6 +145,9 @@ class CharactersPage(Page):
             role = character.get("role") or ""
             label = f"{character['name']}  ·  {role}" if role else character["name"]
             self.tree.insert("", "end", node, text=label)
+        self.count_label.configure(
+            text=self.t("characters.count").format(count=len(self.characters))
+        )
         if select_id is not None and self.tree.exists(str(select_id)):
             self.tree.selection_set(str(select_id))
             self.tree.see(str(select_id))

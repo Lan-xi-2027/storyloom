@@ -557,4 +557,88 @@ def test_web_search_extraction_and_fallback():
             return await search_nicknames("乐正绫", client=client)
 
     assert asyncio.run(run_offline()) == []
+
+
+def test_extract_relations_retries_after_empty_response(tmp_path):
+    _database, service = make_service(tmp_path)
+    ids = roster(service, ["Mara", "The Porter"])
+    edge = {
+        "source_id": ids[0],
+        "target_id": ids[1],
+        "label": "asked",
+        "detail": "Mara asked the porter about the last train.",
+    }
+    provider = SequenceProvider(["", json.dumps({"relations": [edge]})])
+    result = asyncio.run(service.extract_relations(provider))
+    assert result["added"] == 1
+    assert result["items"][0]["label"] == "asked"
+    assert len(provider.messages) == 2
+    retry_messages = provider.messages[1]
+    assert [message["role"] for message in retry_messages] == [
+        "system",
+        "user",
+        "assistant",
+        "user",
+    ]
+    assert "empty response" in retry_messages[-2]["content"]
+    assert '"relations"' in retry_messages[-1]["content"]
+
+
+def test_extract_relations_reports_readable_error_after_two_empty_replies(tmp_path):
+    _database, service = make_service(tmp_path)
+    roster(service, ["Mara", "The Porter"])
+    provider = SequenceProvider(["", "   "])
+    with pytest.raises(ValueError) as error:
+        asyncio.run(service.extract_relations(provider))
+    message = str(error.value)
+    assert len(provider.messages) == 2
+    assert "Relationship extraction failed after one automatic retry" in message
+    assert "empty response" in message
+    assert "finish_reason=length" in message
+    assert "关闭思考模式" in message
+
+
+def test_organize_retries_second_step_after_empty_lookup_response(tmp_path):
+    _database, service = make_service(tmp_path)
+    ids = roster(service, ["阿绫", "乐正绫"], aliases={"乐正绫": "阿绫"})
+    group = {"keep_id": ids[1], "merge_ids": [ids[0]], "reason": "昵称"}
+    provider = SequenceProvider(
+        [
+            json.dumps({"queries": ["乐正绫 昵称"], "merges": []}),
+            "",
+            json.dumps({"merges": [group]}),
+        ]
+    )
+    searches: list[str] = []
+
+    async def search(query: str) -> list[str]:
+        searches.append(query)
+        return ["乐正绫的昵称是阿绫"]
+
+    result = asyncio.run(service.organize_characters(provider, search=search))
+    assert searches == ["乐正绫 昵称"]
+    assert result["queries"] == ["乐正绫 昵称"]
+    assert len(result["lookups"]) == 1
+    assert result["groups"][0]["keep_id"] == ids[1]
+    assert result["groups"][0]["merge_ids"] == [ids[0]]
+    assert len(provider.messages) == 3
+    repair_messages = provider.messages[2]
+    assert [message["role"] for message in repair_messages] == [
+        "system",
+        "user",
+        "assistant",
+        "user",
+    ]
+    assert "Do not return queries" in repair_messages[-1]["content"]
+
+
+def test_organize_retries_when_merges_key_is_missing(tmp_path):
+    _database, service = make_service(tmp_path)
+    roster(service, ["阿绫", "乐正绫"])
+    provider = SequenceProvider(
+        [json.dumps({"queries": []}), json.dumps({"queries": [], "merges": []})]
+    )
+    result = asyncio.run(service.organize_characters(provider, use_web=False))
+    assert result["groups"] == []
+    assert len(provider.messages) == 2
     assert asyncio.run(search_nicknames("   ")) == []

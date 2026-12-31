@@ -9,6 +9,7 @@ from storyloom.db import Database, utcnow
 from storyloom.promptlab.assemble import assemble_positive, token_warning
 from storyloom.promptlab.json_repair import repair_json
 from storyloom.promptlab.schema import SCENE_SCHEMA, Scene, validate_scenes
+from storyloom.promptlab.structured import chat_json_object
 from storyloom.promptlab.styles import StyleTemplate, get_style
 from storyloom.providers.base import LLMProvider
 
@@ -33,29 +34,21 @@ async def generate_scenes(
     provider: LLMProvider, source: str, style: StyleTemplate, count: int
 ) -> list[Scene]:
     messages = build_messages(source, style, count)
-    first = await provider.chat(messages, stream=False)
-    try:
-        data = repair_json(str(first))
-        return validate_scenes(data, count)
-    except ValueError as first_error:
-        repair_messages = [
-            *messages,
-            {"role": "assistant", "content": str(first)[:30_000]},
-            {
-                "role": "user",
-                "content": (
-                    "Your response was invalid. Return one corrected strict JSON object only, "
-                    f"with exactly {count} scenes and all required fields. Error: {first_error}"
-                ),
-            },
-        ]
-        second = await provider.chat(repair_messages, stream=False)
-        try:
-            return validate_scenes(repair_json(str(second)), count)
-        except ValueError as second_error:
-            raise ValueError(
-                f"Prompt generation failed after one automatic repair attempt: {second_error}"
-            ) from second_error
+
+    def parse(raw: str) -> list[Scene]:
+        return validate_scenes(repair_json(raw), count)
+
+    return await chat_json_object(
+        provider,
+        messages,
+        parse=parse,
+        expectation=(
+            "Return ONLY one corrected strict JSON object with the key "
+            f'"scenes": exactly {count} scene objects and every required field from the '
+            "JSON Schema."
+        ),
+        prefix="Prompt generation failed after one automatic repair attempt",
+    )
 
 
 class PromptService:

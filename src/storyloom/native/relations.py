@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Any
 
-from .widgets import COLORS, FONT_FAMILY, Card, Page
+from .widgets import COLORS, FONT_FAMILY, Card, Page, section_title
 
 LABEL_LIMIT = 60
 DETAIL_LIMIT = 500
@@ -97,9 +97,7 @@ class RelationsPage(Page):
         left = left_card.body
         right = right_card.body
 
-        ttk.Label(left, text=self.t("nav.relations"), style="CardTitle.TLabel").pack(
-            anchor="w", pady=(0, 8)
-        )
+        section_title(left, self.t("nav.relations")).pack(anchor="w", pady=(0, 8))
         self.canvas = tk.Canvas(
             left,
             width=420,
@@ -114,7 +112,11 @@ class RelationsPage(Page):
         self.canvas.bind("<Button-1>", self._on_canvas_click)
         self.canvas.bind("<Double-Button-1>", self._on_canvas_double_click)
 
-        ttk.Label(right, text=self.t("relations.list"), style="CardTitle.TLabel").pack(anchor="w")
+        list_header = tk.Frame(right, background=COLORS["surface"])
+        list_header.pack(fill="x")
+        section_title(list_header, self.t("relations.list")).pack(side="left")
+        self.relation_count = ttk.Label(list_header, text="", style="CardMuted.TLabel")
+        self.relation_count.pack(side="right")
         table = tk.Frame(right, background=COLORS["surface"])
         table.pack(fill="both", expand=True, pady=(10, 6))
         scrollbar = ttk.Scrollbar(table, orient="vertical")
@@ -199,6 +201,7 @@ class RelationsPage(Page):
         if keep and self.relation_tree.exists(keep):
             self.relation_tree.selection_set(keep)
             self.relation_tree.see(keep)
+        self.relation_count.configure(text=self.t("relations.count").format(count=len(self.edges)))
         self._show_detail()
 
     def _on_relation_select(self, _event: tk.Event | None = None) -> None:
@@ -209,6 +212,7 @@ class RelationsPage(Page):
         else:
             self.selected_edge_id = None
         self._show_detail()
+        self._redraw()
 
     def _show_detail(self) -> None:
         selection = self.relation_tree.selection()
@@ -588,29 +592,60 @@ class RelationsPage(Page):
             for character_id, (nx, ny) in normalized.items()
         }
         self.node_positions = positions
+        for grid_x in range(20, int(width), 32):
+            for grid_y in range(20, int(height), 32):
+                canvas.create_oval(
+                    grid_x - 1,
+                    grid_y - 1,
+                    grid_x + 1,
+                    grid_y + 1,
+                    fill=COLORS["surface_soft"],
+                    outline="",
+                    tags=("grid",),
+                )
         for index, edge in enumerate(self.edges):
             source = positions.get(int(edge["source_id"]))
             target = positions.get(int(edge["target_id"]))
             if source is None or target is None:
                 continue
+            selected_edge = int(edge["id"]) == self.selected_edge_id
             line = canvas.create_line(
                 source[0],
                 source[1],
                 target[0],
                 target[1],
-                fill=COLORS["line_strong"],
-                width=2,
+                fill=COLORS["accent"] if selected_edge else "#aab1cf",
+                width=3 if selected_edge else 2,
+                capstyle="round",
                 tags=("edge",),
             )
             self.edge_items[int(edge["id"])] = line
+            dx = target[0] - source[0]
+            dy = target[1] - source[1]
+            length = math.hypot(dx, dy) or 1.0
+            ux, uy = dx / length, dy / length
+            target_id = int(edge["target_id"])
+            target_radius = SELECTED_RADIUS if target_id == self.selected_node else NODE_RADIUS
+            tip_x = target[0] - ux * (target_radius + 4)
+            tip_y = target[1] - uy * (target_radius + 4)
+            base_x = tip_x - ux * 9
+            base_y = tip_y - uy * 9
+            canvas.create_polygon(
+                tip_x,
+                tip_y,
+                base_x - uy * 4.5,
+                base_y + ux * 4.5,
+                base_x + uy * 4.5,
+                base_y - ux * 4.5,
+                fill=COLORS["accent"] if selected_edge else "#aab1cf",
+                outline="",
+                tags=("edge-arrow",),
+            )
             label = str(edge.get("label") or "").strip()
             if not label:
                 continue
             if len(label) > EDGE_LABEL_LIMIT:
                 label = label[:EDGE_LABEL_LIMIT] + ELLIPSIS
-            dx = target[0] - source[0]
-            dy = target[1] - source[1]
-            length = math.hypot(dx, dy) or 1.0
             side = 1 if index % 2 == 0 else -1
             mid_x = (source[0] + target[0]) / 2 - dy / length * 12 * side
             mid_y = (source[1] + target[1]) / 2 + dx / length * 12 * side
@@ -641,22 +676,42 @@ class RelationsPage(Page):
                 continue
             selected = character_id == self.selected_node
             radius = SELECTED_RADIUS if selected else NODE_RADIUS
+            canvas.create_oval(
+                point[0] - radius + 2,
+                point[1] - radius + 3,
+                point[0] + radius + 2,
+                point[1] + radius + 3,
+                fill="#e4e7f3",
+                outline="",
+                tags=("node-shadow",),
+            )
             oval = canvas.create_oval(
                 point[0] - radius,
                 point[1] - radius,
                 point[0] + radius,
                 point[1] + radius,
                 fill=COLORS["accent"] if selected else COLORS["accent_soft"],
-                outline=COLORS["accent"],
+                outline=COLORS["accent_pressed"] if selected else "#7f82e2",
                 width=3 if selected else 2,
                 tags=("node",),
             )
             self.node_items[character_id] = oval
+            name = str(node.get("name") or "")
+            short = name.strip()
+            monogram = short[:2] if len(short) >= 2 and not short.isascii() else short[:1].upper()
             canvas.create_text(
                 point[0],
-                point[1] + radius + 12,
-                text=str(node.get("name") or ""),
-                fill=COLORS["accent"] if selected else COLORS["ink"],
+                point[1],
+                text=monogram or "?",
+                fill="#ffffff" if selected else COLORS["accent_ink"],
+                font=(FONT_FAMILY, 9, "bold"),
+                tags=("node-initial",),
+            )
+            canvas.create_text(
+                point[0],
+                point[1] + radius + 13,
+                text=name,
+                fill=COLORS["accent_ink"] if selected else COLORS["ink"],
                 font=(FONT_FAMILY, 9, "bold" if selected else "normal"),
                 tags=("node-label",),
             )

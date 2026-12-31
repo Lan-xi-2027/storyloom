@@ -227,3 +227,108 @@ def test_provider_registry():
         create_llm(LLMConfig(provider="openai_compatible")).__class__.__name__
         == "OpenAICompatibleProvider"
     )
+
+
+def _json_payload_handler(seen):
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"ok": true}'}, "finish_reason": "stop"}]},
+        )
+
+    return handler
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"preset": "deepseek"},
+        {"base_url": "https://api.deepseek.com"},
+        {"model": "deepseek-chat"},
+    ],
+)
+def test_openai_json_mode_disables_deepseek_thinking(overrides):
+    seen: list[dict] = []
+    provider = openai_provider(_json_payload_handler(seen), **overrides)
+    result = collect(
+        provider.chat(
+            [{"role": "user", "content": "Return one JSON object."}],
+            stream=False,
+            json_mode=True,
+        )
+    )
+    assert result == '{"ok": true}'
+    assert seen[-1]["thinking"] == {"type": "disabled"}
+    assert seen[-1]["response_format"] == {"type": "json_object"}
+
+
+def test_openai_deepseek_normal_chat_never_sends_thinking():
+    seen: list[dict] = []
+    provider = openai_provider(
+        _json_payload_handler(seen), preset="deepseek", model="deepseek-flash"
+    )
+    collect(provider.chat([{"role": "user", "content": "hello"}], stream=False))
+    assert "thinking" not in seen[-1]
+    assert "response_format" not in seen[-1]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"preset": "openai", "base_url": "https://api.openai.com", "model": "gpt-4o-mini"},
+        {"preset": "custom", "base_url": "http://local", "model": "generic-model"},
+        {"preset": "ollama", "base_url": "http://127.0.0.1:11434", "model": "llama3"},
+    ],
+)
+def test_openai_json_mode_leaves_other_providers_unchanged(overrides):
+    seen: list[dict] = []
+    provider = openai_provider(_json_payload_handler(seen), **overrides)
+    collect(
+        provider.chat(
+            [{"role": "user", "content": "Return one JSON object."}],
+            stream=False,
+            json_mode=True,
+        )
+    )
+    assert "thinking" not in seen[-1]
+    assert "response_format" not in seen[-1]
+    assert seen[-1]["max_tokens"] == 4096
+
+
+def test_openai_chat_json_disables_deepseek_thinking():
+    seen: list[dict] = []
+    provider = openai_provider(
+        _json_payload_handler(seen), preset="deepseek", model="deepseek-flash"
+    )
+    result = asyncio.run(provider.chat_json([{"role": "user", "content": "json"}], {}))
+    assert result == {"ok": True}
+    assert seen[-1]["thinking"] == {"type": "disabled"}
+
+
+def test_openai_nonstream_none_content_is_empty_text_with_finish_reason():
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {"content": None, "reasoning_content": "thinking"},
+                        "finish_reason": "length",
+                    }
+                ]
+            },
+        )
+
+    provider = openai_provider(handler, preset="deepseek", model="deepseek-flash")
+    result = collect(provider.chat([{"role": "user", "content": "Return JSON."}], stream=False))
+    assert result == ""
+    assert result != "None"
+    assert getattr(result, "finish_reason", None) == "length"
+
+
+def test_openai_nonstream_missing_choices_is_a_response_failure():
+    provider = openai_provider(lambda request: httpx.Response(200, json={"choices": []}))
+    with pytest.raises(ProviderFailure) as error:
+        collect(provider.chat([{"role": "user", "content": "hi"}], stream=False))
+    assert error.value.kind == "response"

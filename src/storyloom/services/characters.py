@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
 import re
 import sqlite3
 from collections.abc import Awaitable, Callable, Mapping
@@ -11,6 +10,7 @@ from typing import Any
 
 from storyloom.db import Database, utcnow
 from storyloom.promptlab.json_repair import repair_json
+from storyloom.promptlab.structured import chat_json_object
 from storyloom.services.web_search import search_nicknames
 
 CHARACTER_FIELDS: tuple[str, ...] = (
@@ -237,36 +237,6 @@ def _match_existing_character(
             best = row
             best_rank = rank
     return best, best_rank[0]
-
-
-async def _chat_text(
-    provider: Any,
-    messages: list[dict[str, str]],
-    *,
-    max_tokens: int,
-    timeout_seconds: int,
-) -> str:
-    """Call a provider without streaming, passing budget options only when accepted."""
-    try:
-        parameters = inspect.signature(provider.chat).parameters
-    except (TypeError, ValueError):
-        parameters = {}
-    options: dict[str, Any] = {"stream": False}
-    if "max_tokens" in parameters:
-        configured = int(getattr(getattr(provider, "config", None), "max_tokens", 0) or 0)
-        options["max_tokens"] = max(max_tokens, configured)
-    if "timeout" in parameters:
-        configured_timeout = int(
-            getattr(getattr(provider, "config", None), "timeout_seconds", 0) or 0
-        )
-        options["timeout"] = max(timeout_seconds, configured_timeout)
-    result = await provider.chat(messages, **options)
-    if isinstance(result, str):
-        return result
-    chunks: list[str] = []
-    async for token in result:
-        chunks.append(str(token))
-    return "".join(chunks)
 
 
 def characters_messages(text: str) -> list[dict[str, str]]:
@@ -525,15 +495,7 @@ async def _safe_search(search: Callable[[str], Awaitable[list[Any]]], query: str
     return cleaned
 
 
-async def extract_characters(provider: Any, text: str) -> list[dict[str, str]]:
-    """Call the configured LLM and return cleaned character profile dictionaries."""
-    messages = characters_messages(text)
-    raw = await _chat_text(
-        provider,
-        messages,
-        max_tokens=EXTRACTION_MAX_TOKENS,
-        timeout_seconds=EXTRACTION_TIMEOUT_SECONDS,
-    )
+def _parse_characters(raw: str) -> list[dict[str, str]]:
     data = repair_json(raw)
     items = data.get("characters")
     if not isinstance(items, list):
@@ -549,6 +511,22 @@ async def extract_characters(provider: Any, text: str) -> list[dict[str, str]]:
         if cleaned["name"]:
             characters.append(cleaned)
     return characters
+
+
+async def extract_characters(provider: Any, text: str) -> list[dict[str, str]]:
+    """Call the configured LLM and return cleaned character profile dictionaries."""
+    return await chat_json_object(
+        provider,
+        characters_messages(text),
+        max_tokens=EXTRACTION_MAX_TOKENS,
+        timeout_seconds=EXTRACTION_TIMEOUT_SECONDS,
+        parse=_parse_characters,
+        expectation=(
+            'Return ONLY one JSON object with the key "characters": an array of character '
+            "objects with every field required by the instructions."
+        ),
+        prefix="Character extraction failed after one automatic retry",
+    )
 
 
 def character_context(characters: list[dict[str, Any]] | None) -> str:
@@ -894,21 +872,31 @@ class CharacterService:
                     skipped += 1
         return {"items": self.list_relations(), "added": added, "skipped": skipped}
 
+    @staticmethod
+    def _parse_relations(raw: str) -> list[Any]:
+        data = repair_json(raw)
+        items = data.get("relations")
+        if not isinstance(items, list):
+            raise ValueError("The model response must contain a relations list.")
+        return items
+
     async def extract_relations(self, provider: Any) -> dict[str, Any]:
         """Ask the model to turn the stored character profiles into a relation graph."""
         characters = self.db.fetch_all("SELECT * FROM characters ORDER BY id")
         if len(characters) < 2:
             raise ValueError("Add at least two characters before extracting relationships.")
-        raw = await _chat_text(
+        items = await chat_json_object(
             provider,
             relations_messages(characters),
             max_tokens=RELATIONS_MAX_TOKENS,
             timeout_seconds=RELATIONS_TIMEOUT_SECONDS,
+            parse=self._parse_relations,
+            expectation=(
+                'Return ONLY one JSON object with the key "relations": an array of objects '
+                'with "source_id", "target_id", "label" and "detail".'
+            ),
+            prefix="Relationship extraction failed after one automatic retry",
         )
-        data = repair_json(raw)
-        items = data.get("relations")
-        if not isinstance(items, list):
-            raise ValueError("The model response must contain a relations list.")
         result = self.import_relations(items, source="ai", replace_ai=True)
         result["items"] = [edge for edge in result["items"] if edge["source"] == "ai"]
         result["characters"] = len(characters)
@@ -1026,15 +1014,21 @@ class CharacterService:
         if len(characters) < 2:
             return {"groups": [], "queries": [], "lookups": [], "characters": len(characters)}
         lookup = search or search_nicknames
-        raw = await _chat_text(
+        queries, merges = await chat_json_object(
             provider,
             organize_messages(characters, web_available=use_web),
             max_tokens=ORGANIZE_MAX_TOKENS,
             timeout_seconds=ORGANIZE_TIMEOUT_SECONDS,
+            parse=self._parse_organize,
+            expectation=(
+                'Return ONLY one JSON object with the keys "queries" (a string array) and '
+                '"merges" (an array of {"keep_id": int, "merge_ids": int[], "reason": '
+                "string} objects)."
+            ),
+            prefix="Character deduplication failed after one automatic retry",
         )
-        data = repair_json(raw)
-        queries = _string_list(data.get("queries"))[:ORGANIZE_MAX_QUERIES] if use_web else []
-        merges = data.get("merges") if isinstance(data.get("merges"), list) else []
+        if not use_web:
+            queries = []
         lookups: list[dict[str, Any]] = []
         if queries:
             results = await asyncio.gather(*(_safe_search(lookup, query) for query in queries))
@@ -1043,20 +1037,41 @@ class CharacterService:
                 for query, snippets in zip(queries, results, strict=True)
             ]
             if any(entry["snippets"] for entry in lookups):
-                raw = await _chat_text(
+                merges = await chat_json_object(
                     provider,
                     organize_messages(characters, web_available=use_web, lookups=lookups),
                     max_tokens=ORGANIZE_MAX_TOKENS,
                     timeout_seconds=ORGANIZE_TIMEOUT_SECONDS,
+                    parse=self._parse_merge_groups,
+                    expectation=(
+                        'Return ONLY one JSON object with the key "merges": an array of '
+                        '{"keep_id": int, "merge_ids": int[], "reason": string} objects. '
+                        "Do not return queries."
+                    ),
+                    prefix="Character deduplication failed after one automatic retry",
                 )
-                final = repair_json(raw)
-                merges = final.get("merges") if isinstance(final.get("merges"), list) else []
         return {
             "groups": clean_merge_groups(merges, characters),
             "queries": queries,
             "lookups": lookups,
             "characters": len(characters),
         }
+
+    @staticmethod
+    def _parse_organize(raw: str) -> tuple[list[str], list[Any]]:
+        data = repair_json(raw)
+        merges = data.get("merges")
+        if not isinstance(merges, list):
+            raise ValueError("The model response must contain a merges list.")
+        return _string_list(data.get("queries"))[:ORGANIZE_MAX_QUERIES], merges
+
+    @staticmethod
+    def _parse_merge_groups(raw: str) -> list[Any]:
+        data = repair_json(raw)
+        merges = data.get("merges")
+        if not isinstance(merges, list):
+            raise ValueError("The model response must contain a merges list.")
+        return merges
 
     def import_extracted(
         self, items: list[dict[str, Any]], article_id: int | None = None

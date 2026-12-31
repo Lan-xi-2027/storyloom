@@ -101,3 +101,63 @@ def test_prompt_generation_repairs_exactly_once():
         assert provider.calls == 2
 
     asyncio.run(run())
+
+
+def test_prompt_generation_retries_empty_reasoning_reply_with_json_mode():
+    import asyncio
+
+    from storyloom.demo import demo_scenes
+
+    class JsonModeProvider:
+        def __init__(self):
+            self.calls: list[dict] = []
+
+        async def chat(self, messages, *, stream=True, max_tokens=None, json_mode=False):
+            self.calls.append(
+                {"messages": list(messages), "max_tokens": max_tokens, "json_mode": json_mode}
+            )
+            if len(self.calls) == 1:
+                return ""
+            return json.dumps(demo_scenes("Generate 1"))
+
+    async def run():
+        provider = JsonModeProvider()
+        scenes = await generate_scenes(provider, "A station.", load_builtin_styles()[0], 1)
+        assert len(scenes) == 1
+        assert len(provider.calls) == 2
+        assert provider.calls[0]["json_mode"] is True
+        assert provider.calls[0]["max_tokens"] is None
+        assert provider.calls[1]["json_mode"] is True
+        retry_roles = [message["role"] for message in provider.calls[1]["messages"]]
+        assert retry_roles[-2:] == ["assistant", "user"]
+
+    asyncio.run(run())
+
+
+def test_prompt_generation_reports_readable_error_after_two_empty_replies():
+    import asyncio
+
+    class EmptyProvider:
+        def __init__(self):
+            self.calls = 0
+
+        async def chat(self, messages, *, stream=True):
+            self.calls += 1
+            return ""
+
+    async def run():
+        provider = EmptyProvider()
+        with pytest.raises(ValueError) as error:
+            await generate_scenes(provider, "A station.", load_builtin_styles()[0], 1)
+        assert provider.calls == 2
+        message = str(error.value)
+        assert "Prompt generation failed after one automatic repair attempt" in message
+        assert "finish_reason=length" in message
+        assert "关闭思考模式" in message
+
+    asyncio.run(run())
+
+
+def test_json_repair_explains_empty_response():
+    with pytest.raises(ValueError, match="empty response"):
+        repair_json("   ")

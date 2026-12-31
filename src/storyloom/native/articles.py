@@ -10,7 +10,16 @@ from typing import Any
 from storyloom.security import MAX_IMPORT_BYTES
 from storyloom.services.articles import MAX_IMPORT_FILES, decode_text, import_title
 
-from .widgets import COLORS, FONT_FAMILY, Card, Page, get_text, labeled_text, set_text
+from .widgets import (
+    COLORS,
+    FONT_FAMILY,
+    Card,
+    Page,
+    get_text,
+    labeled_text,
+    section_title,
+    set_text,
+)
 
 
 class ArticlesPage(Page):
@@ -28,7 +37,11 @@ class ArticlesPage(Page):
         left = left_card.body
         right = right_card.body
 
-        ttk.Label(left, text=self.t("library.articles"), style="CardTitle.TLabel").pack(anchor="w")
+        list_header = tk.Frame(left, background=COLORS["surface"])
+        list_header.pack(fill="x")
+        section_title(list_header, self.t("library.articles")).pack(side="left")
+        self.count_label = ttk.Label(list_header, text="", style="CardMuted.TLabel")
+        self.count_label.pack(side="right")
         search_row = tk.Frame(left, background=COLORS["surface"])
         search_row.pack(fill="x", pady=(10, 12))
         ttk.Button(search_row, text=self.t("common.search"), command=self.refresh_list).pack(
@@ -91,14 +104,17 @@ class ArticlesPage(Page):
     def refresh_list(self, select_id: int | None = None) -> None:
         self.tree.delete(*self.tree.get_children())
         query = self.search.get().strip()
+        count = 0
         for article in self.runtime.articles.list(query):
             node = f"article:{article['id']}"
             self.tree.insert("", "end", node, text=article["title"])
+            count += 1
             full = self.runtime.articles.get(article["id"])
             for chapter in full["chapters"] if full else []:
                 self.tree.insert(
                     node, "end", f"chapter:{chapter['id']}", text=f"  {chapter['title']}"
                 )
+        self.count_label.configure(text=self.t("library.count").format(count=count))
         if select_id:
             node = f"article:{select_id}"
             if self.tree.exists(node):

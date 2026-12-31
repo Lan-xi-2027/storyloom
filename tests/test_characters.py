@@ -460,3 +460,79 @@ def test_demo_provider_branches_remain_separate():
         )
     )
     assert "scenes" in json.loads(scenes)
+
+
+def test_extract_characters_retries_after_empty_reasoning_response():
+    seen: list[dict[str, object]] = []
+
+    class ReasoningBudgetProvider:
+        config = types.SimpleNamespace(max_tokens=4096, timeout_seconds=120)
+
+        async def chat(
+            self, messages, *, stream=True, max_tokens=None, timeout=None, json_mode=False
+        ):
+            seen.append(
+                {
+                    "messages": list(messages),
+                    "max_tokens": max_tokens,
+                    "timeout": timeout,
+                    "json_mode": json_mode,
+                }
+            )
+            if len(seen) == 1:
+                return ""
+            return '{"characters": [{"name": "Alice", "role": "Pilot"}]}'
+
+    characters = asyncio.run(extract_characters(ReasoningBudgetProvider(), "Alice flies."))
+    assert [(item["name"], item["role"]) for item in characters] == [("Alice", "Pilot")]
+    assert len(seen) == 2
+    first, second = seen
+    assert first["json_mode"] is True
+    assert first["max_tokens"] == EXTRACTION_MAX_TOKENS
+    assert first["timeout"] == EXTRACTION_TIMEOUT_SECONDS
+    assert second["json_mode"] is True
+    assert second["max_tokens"] == EXTRACTION_MAX_TOKENS * 2
+    assert second["timeout"] == EXTRACTION_TIMEOUT_SECONDS
+    retry_messages = second["messages"]
+    assert retry_messages[: len(first["messages"])] == first["messages"]
+    assert retry_messages[-2]["role"] == "assistant"
+    assert "empty response" in retry_messages[-2]["content"]
+    assert retry_messages[-1]["role"] == "user"
+    assert "JSON object" in retry_messages[-1]["content"]
+
+
+def test_extract_characters_retries_when_required_key_is_missing():
+    class WrongShapeProvider:
+        def __init__(self):
+            self.calls = 0
+
+        async def chat(self, messages, *, stream=True):
+            self.calls += 1
+            if self.calls == 1:
+                return '{"people": [{"name": "Bob"}]}'
+            return '{"characters": [{"name": "Bob"}]}'
+
+    provider = WrongShapeProvider()
+    characters = asyncio.run(extract_characters(provider, "Bob arrives."))
+    assert [item["name"] for item in characters] == ["Bob"]
+    assert provider.calls == 2
+
+
+def test_extract_characters_reports_readable_error_after_retry():
+    class EmptyProvider:
+        def __init__(self):
+            self.calls = 0
+
+        async def chat(self, messages, *, stream=True):
+            self.calls += 1
+            return "   "
+
+    provider = EmptyProvider()
+    with pytest.raises(ValueError) as error:
+        asyncio.run(extract_characters(provider, "Alice walks."))
+    message = str(error.value)
+    assert provider.calls == 2
+    assert "Character extraction failed after one automatic retry" in message
+    assert "parseable JSON" in message
+    assert "finish_reason=length" in message
+    assert "关闭思考模式" in message

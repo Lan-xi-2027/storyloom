@@ -6,11 +6,18 @@ import json
 import os
 from collections.abc import AsyncIterator
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
 from storyloom.config import LLMConfig
-from storyloom.providers.base import ChatResult, LLMProvider, ToolCall, parse_tool_arguments
+from storyloom.providers.base import (
+    ChatResult,
+    CompletionText,
+    LLMProvider,
+    ToolCall,
+    parse_tool_arguments,
+)
 from storyloom.providers.errors import ProviderFailure, check_response, map_network_error
 
 _CHAT_SUFFIX = "/chat/completions"
@@ -22,6 +29,17 @@ def models_endpoint_path(chat_path: str) -> str:
     if path.endswith(_CHAT_SUFFIX):
         return path[: -len(_CHAT_SUFFIX)] + "/models"
     return "/v1/models"
+
+
+def _completion_message(data: Any) -> tuple[dict[str, Any], str | None]:
+    choices = data.get("choices") if isinstance(data, dict) else None
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise ProviderFailure("response")
+    message = choices[0].get("message")
+    if not isinstance(message, dict):
+        raise ProviderFailure("response")
+    finish_reason = choices[0].get("finish_reason")
+    return message, str(finish_reason) if finish_reason is not None else None
 
 
 class OpenAICompatibleProvider(LLMProvider):
@@ -47,18 +65,35 @@ class OpenAICompatibleProvider(LLMProvider):
     def _models_path(self) -> str:
         return models_endpoint_path(self.config.resolved_chat_path)
 
+    def _deepseek_family(self) -> bool:
+        """Detect DeepSeek endpoints/models, which accept the ``thinking`` switch."""
+        if str(self.config.preset or "").strip().lower() == "deepseek":
+            return True
+        host = (urlparse(self.base_url).hostname or "").lower()
+        if "api.deepseek.com" in host:
+            return True
+        return self.config.model.strip().lower().startswith("deepseek")
+
     def _payload(
         self,
         messages: list[dict[str, str]],
         stream: bool,
         max_tokens: int | None = None,
+        *,
+        json_mode: bool = False,
     ) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "model": self.config.model,
             "messages": messages,
             "stream": stream,
             "max_tokens": max_tokens or self.config.max_tokens,
         }
+        if json_mode and self._deepseek_family():
+            # Reasoning models spend the whole output budget on hidden thinking unless
+            # it is disabled; without text there is no JSON to parse at all.
+            payload["thinking"] = {"type": "disabled"}
+            payload["response_format"] = {"type": "json_object"}
+        return payload
 
     async def health(self) -> dict[str, Any]:
         try:
@@ -92,6 +127,7 @@ class OpenAICompatibleProvider(LLMProvider):
         stream: bool = True,
         max_tokens: int | None = None,
         timeout: float | None = None,
+        json_mode: bool = False,
     ) -> AsyncIterator[str] | str:
         if not stream:
             try:
@@ -100,10 +136,13 @@ class OpenAICompatibleProvider(LLMProvider):
                         client.timeout = httpx.Timeout(timeout)
                     response = await client.post(
                         self.config.resolved_chat_path,
-                        json=self._payload(messages, False, max_tokens),
+                        json=self._payload(messages, False, max_tokens, json_mode=json_mode),
                     )
                     check_response(response)
-                    return str(response.json()["choices"][0]["message"]["content"])
+                    message, finish_reason = _completion_message(response.json())
+                    content = message.get("content")
+                    text = "" if content is None else str(content)
+                    return CompletionText(text, finish_reason)
             except Exception as exc:
                 raise exc if isinstance(exc, ProviderFailure) else map_network_error(exc) from exc
 
@@ -151,7 +190,7 @@ class OpenAICompatibleProvider(LLMProvider):
                 + json.dumps(schema, ensure_ascii=False),
             }
         )
-        text = await self.chat(augmented, stream=False)
+        text = await self.chat(augmented, stream=False, json_mode=True)
         try:
             return json.loads(str(text))
         except json.JSONDecodeError as exc:

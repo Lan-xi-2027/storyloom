@@ -78,24 +78,36 @@ class NativeApplication:
             background=COLORS["sidebar"],
             width=228,
             padx=14,
-            pady=10 if self._compact_navigation else 22,
+            pady=10 if self._compact_navigation else 16,
         )
         self.navigation.pack(side="left", fill="y")
         self.navigation.pack_propagate(False)
         self.container = ttk.Frame(self.shell, style="Page.TFrame")
         self.container.pack(side="left", fill="both", expand=True)
         self.status = tk.StringVar(value=self.t("common.ready"))
-        status_bar = tk.Frame(self.root, background=COLORS["line"], height=1)
-        status_bar.pack(fill="x", side="bottom", before=self.shell)
-        self._status_bar = status_bar
-        status = ttk.Label(
-            self.root, textvariable=self.status, style="Status.TLabel", padding=(18, 9)
+        self._status_meta = tk.StringVar(value="")
+        self._status_bar = tk.Frame(self.root, background=COLORS["surface"])
+        self._status_bar.pack(fill="x", side="bottom", before=self.shell)
+        tk.Frame(self._status_bar, height=1, background=COLORS["line"]).pack(side="top", fill="x")
+        status_row = tk.Frame(self._status_bar, background=COLORS["surface"])
+        status_row.pack(side="top", fill="x", padx=18, pady=7)
+        self._status_dot = tk.Label(
+            status_row,
+            text="●",
+            background=COLORS["surface"],
+            foreground=COLORS["accent"],
+            font=(FONT_FAMILY, 7),
         )
-        status.pack(fill="x", side="bottom", before=status_bar)
+        self._status_dot.pack(side="left", padx=(0, 6))
+        status = ttk.Label(status_row, textvariable=self.status, style="Status.TLabel")
+        status.pack(side="left")
+        meta = ttk.Label(status_row, textvariable=self._status_meta, style="Status.TLabel")
+        meta.pack(side="right")
         self.nav_buttons: dict[str, tk.Label] = {}
         self.nav_items: dict[str, NavButton] = {}
         self.pages: dict[str, Page] = {}
         self.current_page = ""
+        self._update_status_meta()
         self._build_navigation()
         for name, page_class in self.PAGE_CLASSES.items():
             self.pages[name] = page_class(self.container, self)
@@ -125,6 +137,11 @@ class NativeApplication:
         if "clam" in style.theme_names():
             style.theme_use("clam")
         family = FONT_FAMILY
+        self.root.option_add("*TCombobox*Listbox.font", (family, 10))
+        self.root.option_add("*TCombobox*Listbox.background", COLORS["surface"])
+        self.root.option_add("*TCombobox*Listbox.foreground", COLORS["ink"])
+        self.root.option_add("*TCombobox*Listbox.selectBackground", COLORS["accent"])
+        self.root.option_add("*TCombobox*Listbox.selectForeground", "#ffffff")
         style.configure(
             ".",
             font=(family, 10),
@@ -135,6 +152,8 @@ class NativeApplication:
             darkcolor=COLORS["surface"],
             troughcolor=COLORS["surface_alt"],
             focuscolor=COLORS["accent"],
+            selectbackground=COLORS["selection"],
+            selectforeground=COLORS["selection_ink"],
         )
         style.configure("Page.TFrame", background=COLORS["background"])
         style.configure("TFrame", background=COLORS["background"])
@@ -143,7 +162,7 @@ class NativeApplication:
         style.configure("Card.TLabel", background=COLORS["surface"], foreground=COLORS["ink"])
         style.configure(
             "Title.TLabel",
-            font=(family, 21, "bold"),
+            font=(family, 22, "bold"),
             background=COLORS["background"],
             foreground=COLORS["ink"],
         )
@@ -184,8 +203,20 @@ class NativeApplication:
             font=(family, 9),
         )
         style.configure(
+            "Ok.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["success"],
+            font=(family, 9, "bold"),
+        )
+        style.configure(
+            "Warn.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["warning"],
+            font=(family, 9, "bold"),
+        )
+        style.configure(
             "TButton",
-            padding=(14, 8),
+            padding=(16, 9),
             borderwidth=1,
             bordercolor=COLORS["line_strong"],
             lightcolor=COLORS["surface"],
@@ -196,7 +227,11 @@ class NativeApplication:
         )
         style.map(
             "TButton",
-            background=[("pressed", COLORS["accent_soft"]), ("active", COLORS["surface_alt"])],
+            background=[
+                ("disabled", COLORS["surface_alt"]),
+                ("pressed", COLORS["accent_soft"]),
+                ("active", COLORS["surface_alt"]),
+            ],
             foreground=[("disabled", COLORS["subtle"])],
             bordercolor=[("focus", COLORS["accent"])],
         )
@@ -213,52 +248,82 @@ class NativeApplication:
         style.map(
             "Accent.TButton",
             background=[
-                ("pressed", COLORS["accent_hover"]),
-                ("active", COLORS["accent_hover"]),
                 ("disabled", "#b9b8ef"),
+                ("pressed", COLORS["accent_pressed"]),
+                ("active", COLORS["accent_hover"]),
             ],
-            foreground=[("disabled", "#f2f1ff")],
+            foreground=[("disabled", "#f4f4ff")],
+            bordercolor=[
+                ("disabled", "#b9b8ef"),
+                ("pressed", COLORS["accent_pressed"]),
+                ("active", COLORS["accent_hover"]),
+            ],
+            lightcolor=[
+                ("pressed", COLORS["accent_pressed"]),
+                ("active", COLORS["accent_hover"]),
+            ],
+            darkcolor=[
+                ("pressed", COLORS["accent_pressed"]),
+                ("active", COLORS["accent_hover"]),
+            ],
         )
         style.configure(
             "Danger.TButton",
             background=COLORS["surface"],
             foreground=COLORS["danger"],
-            bordercolor="#f0c9c9",
+            bordercolor="#f1cccc",
             lightcolor=COLORS["surface"],
             darkcolor=COLORS["surface"],
         )
         style.map(
             "Danger.TButton",
-            background=[("pressed", COLORS["danger_soft"]), ("active", COLORS["danger_soft"])],
+            background=[
+                ("pressed", COLORS["danger_soft"]),
+                ("active", COLORS["danger_soft"]),
+            ],
+            bordercolor=[("active", "#e5b3b3")],
+            foreground=[("disabled", COLORS["subtle"])],
         )
         style.configure(
             "Ghost.TButton",
-            background=COLORS["background"],
+            background=COLORS["surface"],
             foreground=COLORS["muted"],
             borderwidth=0,
-            lightcolor=COLORS["background"],
-            darkcolor=COLORS["background"],
+            padding=(10, 6),
+            lightcolor=COLORS["surface"],
+            darkcolor=COLORS["surface"],
+            font=(family, 9),
         )
-        style.configure("Compact.TButton", padding=(6, 4))
         style.map(
             "Ghost.TButton",
-            background=[("active", COLORS["surface_alt"])],
-            foreground=[("active", COLORS["ink"])],
+            background=[("pressed", COLORS["accent_soft"]), ("active", COLORS["accent_soft"])],
+            foreground=[("active", COLORS["accent_ink"]), ("disabled", COLORS["subtle"])],
         )
+        style.configure("Compact.TButton", padding=(7, 4))
         style.configure(
             "TEntry",
-            padding=8,
+            padding=(10, 8),
+            borderwidth=1,
             fieldbackground=COLORS["surface"],
             foreground=COLORS["ink"],
             insertcolor=COLORS["ink"],
+            selectbackground=COLORS["selection"],
+            selectforeground=COLORS["selection_ink"],
             bordercolor=COLORS["line_strong"],
             lightcolor=COLORS["surface"],
             darkcolor=COLORS["surface"],
         )
-        style.map("TEntry", bordercolor=[("focus", COLORS["accent"])])
+        style.map(
+            "TEntry",
+            bordercolor=[("focus", COLORS["accent"])],
+            lightcolor=[("focus", COLORS["accent"])],
+            darkcolor=[("focus", COLORS["accent"])],
+            fieldbackground=[("disabled", COLORS["surface_alt"])],
+            foreground=[("disabled", COLORS["subtle"])],
+        )
         style.configure(
             "TCombobox",
-            padding=7,
+            padding=(10, 8),
             fieldbackground=COLORS["surface"],
             foreground=COLORS["ink"],
             arrowcolor=COLORS["muted"],
@@ -266,24 +331,33 @@ class NativeApplication:
             lightcolor=COLORS["surface"],
             darkcolor=COLORS["surface"],
             background=COLORS["surface"],
+            selectbackground=COLORS["selection"],
+            selectforeground=COLORS["selection_ink"],
         )
         style.map(
             "TCombobox",
             fieldbackground=[("readonly", COLORS["surface"]), ("disabled", COLORS["surface_alt"])],
             foreground=[("readonly", COLORS["ink"])],
             bordercolor=[("focus", COLORS["accent"])],
+            arrowcolor=[("active", COLORS["ink"])],
+            background=[("active", COLORS["surface_alt"])],
         )
         style.configure(
             "TSpinbox",
-            padding=6,
+            padding=(8, 7),
             fieldbackground=COLORS["surface"],
             foreground=COLORS["ink"],
             arrowcolor=COLORS["muted"],
             bordercolor=COLORS["line_strong"],
         )
+        style.map(
+            "TSpinbox",
+            bordercolor=[("focus", COLORS["accent"])],
+            arrowcolor=[("active", COLORS["ink"])],
+        )
         style.configure(
             "Treeview",
-            rowheight=34,
+            rowheight=36,
             font=(family, 10),
             background=COLORS["surface"],
             fieldbackground=COLORS["surface"],
@@ -294,7 +368,7 @@ class NativeApplication:
         style.map(
             "Treeview",
             background=[("selected", COLORS["selection"])],
-            foreground=[("selected", COLORS["ink"])],
+            foreground=[("selected", COLORS["selection_ink"])],
         )
         style.configure(
             "Treeview.Heading",
@@ -302,18 +376,19 @@ class NativeApplication:
             foreground=COLORS["muted"],
             relief="flat",
             font=(family, 9, "bold"),
-            padding=(8, 8),
+            padding=(10, 9),
+            borderwidth=0,
         )
         style.map("Treeview.Heading", background=[("active", COLORS["surface_alt"])])
         style.configure(
             "TNotebook",
             background=COLORS["surface"],
             borderwidth=0,
-            tabmargins=(0, 0, 0, 0),
+            tabmargins=(0, 2, 0, 0),
         )
         style.configure(
             "TNotebook.Tab",
-            padding=(16, 8),
+            padding=(18, 9),
             background=COLORS["surface_alt"],
             foreground=COLORS["muted"],
             borderwidth=0,
@@ -322,7 +397,10 @@ class NativeApplication:
         style.map(
             "TNotebook.Tab",
             background=[("selected", COLORS["surface"]), ("active", COLORS["accent_soft"])],
-            foreground=[("selected", COLORS["accent"])],
+            foreground=[
+                ("selected", COLORS["accent_ink"]),
+                ("active", COLORS["accent_ink"]),
+            ],
             font=[("selected", (family, 10, "bold"))],
         )
         style.configure(
@@ -348,7 +426,7 @@ class NativeApplication:
         style.map(
             "TRadiobutton",
             background=[("active", COLORS["background"])],
-            foreground=[("selected", COLORS["accent"])],
+            foreground=[("selected", COLORS["accent_ink"])],
         )
         style.configure(
             "TCheckbutton",
@@ -357,37 +435,60 @@ class NativeApplication:
             font=(family, 10),
             focuscolor=COLORS["accent"],
         )
-        style.map("TCheckbutton", background=[("active", COLORS["background"])])
+        style.map(
+            "TCheckbutton",
+            background=[("active", COLORS["background"])],
+            foreground=[("selected", COLORS["accent_ink"])],
+        )
         style.configure("Card.TRadiobutton", background=COLORS["surface"])
+        style.map(
+            "Card.TRadiobutton",
+            background=[("active", COLORS["surface"])],
+            foreground=[("selected", COLORS["accent_ink"])],
+        )
         style.configure("Card.TCheckbutton", background=COLORS["surface"])
+        style.map(
+            "Card.TCheckbutton",
+            background=[("active", COLORS["surface"])],
+            foreground=[("selected", COLORS["accent_ink"])],
+        )
         style.configure("TPanedwindow", background=COLORS["background"])
         style.configure("Sash", sashthickness=8, gripcount=0, background=COLORS["background"])
-        style.configure(
-            "Vertical.TScrollbar",
-            background=COLORS["surface_alt"],
-            troughcolor=COLORS["surface"],
-            bordercolor=COLORS["surface"],
-            arrowcolor=COLORS["muted"],
-        )
-        style.configure(
-            "Horizontal.TScrollbar",
-            background=COLORS["surface_alt"],
-            troughcolor=COLORS["surface"],
-            bordercolor=COLORS["surface"],
-            arrowcolor=COLORS["muted"],
-        )
+        for orient in ("Vertical", "Horizontal"):
+            style.configure(
+                f"{orient}.TScrollbar",
+                background=COLORS["line_strong"],
+                troughcolor=COLORS["surface"],
+                bordercolor=COLORS["surface"],
+                lightcolor=COLORS["line_strong"],
+                darkcolor=COLORS["line_strong"],
+                arrowcolor=COLORS["subtle"],
+                arrowsize=0,
+                relief="flat",
+                borderwidth=0,
+                width=11,
+            )
+            style.map(
+                f"{orient}.TScrollbar",
+                background=[("pressed", COLORS["accent"]), ("active", COLORS["accent_soft"])],
+                arrowcolor=[("active", COLORS["accent_ink"])],
+            )
 
     def _build_navigation(self) -> None:
         compact = self._compact_navigation
         brand = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        brand.pack(fill="x", pady=(0, 2 if compact else 4))
-        tk.Label(
+        brand.pack(fill="x", pady=(0, 5 if compact else 6))
+        mark = tk.Canvas(
             brand,
-            text="✦",
+            width=34,
+            height=34,
             background=COLORS["sidebar"],
-            foreground=COLORS["accent"],
-            font=(FONT_FAMILY, 20, "bold"),
-        ).pack(side="left", padx=(6, 8))
+            highlightthickness=0,
+            bd=0,
+        )
+        mark.pack(side="left", padx=(2, 10))
+        mark.create_oval(2, 2, 32, 32, fill=COLORS["accent"], outline="")
+        mark.create_text(17, 17, text="✦", fill="#ffffff", font=(FONT_FAMILY, 15, "bold"))
         tk.Label(
             brand,
             text="StoryLoom",
@@ -404,23 +505,40 @@ class NativeApplication:
             wraplength=185,
             justify="left",
             font=(FONT_FAMILY, 9),
-        ).pack(fill="x", pady=(0, 8 if compact else 22), padx=6)
+        ).pack(fill="x", pady=(0, 6 if compact else 12), padx=6)
+        tk.Frame(self.navigation, height=1, background=COLORS["sidebar_line"]).pack(
+            fill="x", pady=(0, 5 if compact else 8)
+        )
         for name, icon, key in NAV_ITEMS:
             button = NavButton(
                 self.navigation,
                 icon,
                 self.t(key),
                 lambda selected=name: self.show_page(selected),
-                pady=2 if compact else 9,
+                pady=2 if compact else 7,
             )
             button.pack(fill="x", pady=2)
             self.nav_items[name] = button
             self.nav_buttons[name] = button.label
         footer = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        footer.pack(side="bottom", fill="x", pady=(4 if compact else 12, 0))
+        footer.pack(side="bottom", fill="x", pady=(4 if compact else 8, 0))
         mode = self.t("common.demo") if self.runtime.config.app.demo_mode else "Local / 本地"
-        badge = tk.Frame(footer, background=COLORS["sidebar_active"], padx=8, pady=4)
+        badge = tk.Frame(
+            footer,
+            background=COLORS["sidebar_active"],
+            padx=9,
+            pady=5,
+            highlightthickness=1,
+            highlightbackground=COLORS["sidebar_line"],
+        )
         badge.pack(anchor="w", pady=(0, 4 if compact else 8))
+        tk.Label(
+            badge,
+            text="●",
+            background=COLORS["sidebar_active"],
+            foreground="#5eead4",
+            font=(FONT_FAMILY, 7),
+        ).pack(side="left", padx=(0, 6))
         tk.Label(
             badge,
             text=mode,
@@ -450,9 +568,13 @@ class NativeApplication:
 
     def set_status(self, text: str) -> None:
         self.status.set(text)
+        if hasattr(self, "_status_dot"):
+            self._status_dot.configure(foreground=COLORS["accent"])
 
     def show_error(self, message: str) -> None:
         self.set_status(self.t("common.error"))
+        if hasattr(self, "_status_dot"):
+            self._status_dot.configure(foreground=COLORS["danger"])
         if self.root.winfo_exists():
             messagebox.showerror(self.t("common.error"), message, parent=self.root)
 
@@ -472,7 +594,16 @@ class NativeApplication:
         self._build_navigation()
         for name, page_class in self.PAGE_CLASSES.items():
             self.pages[name] = page_class(self.container, self)
+        self._update_status_meta()
         self.show_page("articles")
+
+    def _update_status_meta(self) -> None:
+        config = self.runtime.config
+        if config.app.demo_mode:
+            self._status_meta.set(self.t("common.demo"))
+            return
+        model = config.llm.model.strip() or config.llm.provider
+        self._status_meta.set(self.t("status.model").format(model=model))
 
     def refresh_data(self) -> None:
         self.pages["articles"].refresh_list()

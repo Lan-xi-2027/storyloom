@@ -16,6 +16,7 @@ from .widgets import (
     Card,
     Page,
     get_text,
+    section_title,
     set_text,
     text_widget,
 )
@@ -68,33 +69,25 @@ class WritingPage(Page):
         output_card = Card(panes, padding=14)
         panes.add(source_card, weight=1)
         panes.add(output_card, weight=1)
-        ttk.Label(source_card.body, text=self.t("writing.source"), style="CardLabel.TLabel").pack(
-            anchor="w", pady=(0, 6)
-        )
+        section_title(source_card.body, self.t("writing.source")).pack(anchor="w", pady=(0, 8))
         self.source = text_widget(source_card.body, height=10)
         self.source.pack(fill="both", expand=True)
-        ttk.Label(output_card.body, text=self.t("writing.output"), style="CardLabel.TLabel").pack(
-            anchor="w", pady=(0, 6)
-        )
+        section_title(output_card.body, self.t("writing.output")).pack(anchor="w", pady=(0, 8))
         self.output = text_widget(output_card.body, height=10)
         self.output.pack(fill="both", expand=True)
 
         instruction_card = Card(sidebar, padding=12)
         instruction_card.pack(fill="x", pady=(0, 10))
-        ttk.Label(
-            instruction_card.body,
-            text=self.t("writing.instruction"),
-            style="CardLabel.TLabel",
-        ).pack(anchor="w", pady=(0, 6))
+        section_title(instruction_card.body, self.t("writing.instruction")).pack(
+            anchor="w", pady=(0, 8)
+        )
         self.instruction = text_widget(instruction_card.body, height=2)
         self.instruction.pack(fill="both", expand=True)
 
         character_card = Card(sidebar, padding=14)
         char_header = tk.Frame(character_card.body, background=COLORS["surface"])
         char_header.pack(fill="x", pady=(0, 6))
-        ttk.Label(char_header, text=self.t("writing.characters"), style="CardLabel.TLabel").pack(
-            side="left"
-        )
+        section_title(char_header, self.t("writing.characters")).pack(side="left")
         ttk.Button(
             char_header,
             text=self.t("common.refresh"),

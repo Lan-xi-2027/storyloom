@@ -103,7 +103,8 @@ class StylesPage(Page):
         self.tree = ttk.Treeview(card.body, columns=("name", "description"), show="headings")
         self.tree.heading("name", text="Name / 名称")
         self.tree.heading("description", text="Description / 描述")
-        self.tree.column("name", width=260)
+        self.tree.column("name", width=240, stretch=False)
+        self.tree.column("description", width=480, stretch=True)
         self.tree.pack(fill="both", expand=True)
         self.tree.bind("<Double-1>", lambda _event: self.edit())
         self.styles: dict[str, dict[str, Any]] = {}

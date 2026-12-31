@@ -15,6 +15,7 @@ from .widgets import (
     Card,
     Page,
     get_text,
+    section_title,
     set_text,
     text_widget,
 )
@@ -60,9 +61,7 @@ class AgentPage(Page):
 
         sessions_card = Card(sidebar, padding=12)
         sessions_card.pack(fill="both", expand=True)
-        ttk.Label(sessions_card.body, text=self.t("agent.sessions"), style="CardLabel.TLabel").pack(
-            anchor="w", pady=(0, 8)
-        )
+        section_title(sessions_card.body, self.t("agent.sessions")).pack(anchor="w", pady=(0, 10))
         self.new_button = ttk.Button(
             sessions_card.body,
             text=self.t("agent.newChat"),
@@ -145,20 +144,48 @@ class AgentPage(Page):
         transcript_frame.pack(fill="both", expand=True)
         transcript_scroll = ttk.Scrollbar(transcript_frame, orient="vertical")
         self.transcript = text_widget(transcript_frame, height=12)
-        self.transcript.configure(yscrollcommand=transcript_scroll.set)
+        self.transcript.configure(
+            yscrollcommand=transcript_scroll.set, background=COLORS["surface_alt"]
+        )
         transcript_scroll.configure(command=self.transcript.yview)
         transcript_scroll.pack(side="right", fill="y")
         self.transcript.pack(side="left", fill="both", expand=True)
         self.transcript.tag_configure(
-            "label",
-            foreground=COLORS["ink"],
+            "label-user",
+            foreground=COLORS["accent_ink"],
             font=(FONT_FAMILY, 10, "bold"),
-            spacing1=8,
+            spacing1=12,
+            spacing3=2,
         )
-        self.transcript.tag_configure("tool", foreground=COLORS["muted"], font=(FONT_FAMILY, 9))
-        self.transcript.tag_configure("error", foreground=COLORS["danger"], font=(FONT_FAMILY, 9))
         self.transcript.tag_configure(
-            "muted", foreground=COLORS["subtle"], font=(FONT_FAMILY, 9), spacing1=6
+            "label-assistant",
+            foreground=COLORS["muted"],
+            font=(FONT_FAMILY, 10, "bold"),
+            spacing1=12,
+            spacing3=2,
+        )
+        self.transcript.tag_configure(
+            "body",
+            foreground=COLORS["ink"],
+            spacing3=4,
+        )
+        self.transcript.tag_configure(
+            "tool",
+            foreground=COLORS["muted"],
+            font=(FONT_FAMILY, 9),
+            spacing1=2,
+        )
+        self.transcript.tag_configure(
+            "error",
+            foreground=COLORS["danger"],
+            font=(FONT_FAMILY, 9),
+            spacing1=2,
+        )
+        self.transcript.tag_configure(
+            "muted",
+            foreground=COLORS["subtle"],
+            font=(FONT_FAMILY, 9),
+            spacing1=6,
         )
         for index in (1, 2, 3):
             self.transcript.tag_configure(
@@ -197,7 +224,7 @@ class AgentPage(Page):
             key = f"agent.suggest{index}"
             text = self.t(key)
             tag = f"suggest-{index}"
-            self._append(f"\n✦ {text}\n", tag)
+            self._append(f"✦ {text}\n", tag)
             self.transcript.tag_bind(
                 tag, "<Button-1>", lambda _e, value=text: self._use_suggestion(value)
             )
@@ -207,13 +234,13 @@ class AgentPage(Page):
         self.input_box.focus_set()
 
     def _append_user(self, content: str) -> None:
-        self._append(f"{self.t('agent.you')}\n", "label")
-        self._append(f"{content}\n")
+        self._append(f"{self.t('agent.you')}\n", "label-user")
+        self._append(f"{content}\n", "body")
         self._has_messages = True
 
     def _append_assistant(self, content: str) -> None:
-        self._append(f"{self.t('agent.assistant')}\n", "label")
-        self._append(f"{content}\n")
+        self._append(f"{self.t('agent.assistant')}\n", "label-assistant")
+        self._append(f"{content}\n", "body")
         self._has_messages = True
 
     def _append_tool_call(self, name: str, arguments: Any) -> None:
@@ -285,9 +312,9 @@ class AgentPage(Page):
             text = str(event.get("text") or "")
             if text:
                 if not self._assistant_started:
-                    self._append(f"{self.t('agent.assistant')}\n", "label")
+                    self._append(f"{self.t('agent.assistant')}\n", "label-assistant")
                     self._assistant_started = True
-                self._append(text)
+                self._append(text, "body")
                 self._has_messages = True
         elif kind == "tool_call":
             self._append_tool_call(str(event.get("name") or ""), event.get("arguments"))

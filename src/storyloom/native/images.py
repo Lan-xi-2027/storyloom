@@ -12,7 +12,7 @@ from typing import Any
 
 from PIL import Image, ImageTk
 
-from .widgets import COLORS, Card, Page
+from .widgets import COLORS, FONT_FAMILY, Card, Page
 
 
 class ImagesPage(Page):
@@ -43,7 +43,7 @@ class ImagesPage(Page):
         scrollbar = ttk.Scrollbar(tree_frame, orient="vertical")
         self.tree = ttk.Treeview(
             tree_frame,
-            columns=("status", "backend", "seed"),
+            columns=("id", "status", "backend", "seed"),
             show="headings",
             selectmode="browse",
             yscrollcommand=scrollbar.set,
@@ -51,12 +51,18 @@ class ImagesPage(Page):
         scrollbar.configure(command=self.tree.yview)
         scrollbar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
-        for key, width in (("status", 100), ("backend", 100), ("seed", 120)):
+        for key, width in (("id", 56), ("status", 96), ("backend", 96), ("seed", 110)):
             self.tree.heading(key, text=self.t(f"images.{key}"))
             self.tree.column(key, width=width)
         self.tree.bind("<<TreeviewSelect>>", self.select)
         self.tree.bind("<Double-1>", lambda _event: self.open_image())
-        preview_frame = tk.Frame(right, background=COLORS["surface_alt"], height=360)
+        preview_frame = tk.Frame(
+            right,
+            background=COLORS["surface_alt"],
+            height=360,
+            highlightthickness=1,
+            highlightbackground=COLORS["line"],
+        )
         preview_frame.pack(fill="both", expand=True)
         preview_frame.pack_propagate(False)
         self.preview = tk.Label(
@@ -77,7 +83,7 @@ class ImagesPage(Page):
             background=COLORS["surface"],
             foreground=COLORS["muted"],
             wraplength=560,
-            font=("Microsoft YaHei UI", 9),
+            font=(FONT_FAMILY, 9),
         )
         self.details.pack(fill="x", pady=(12, 0))
         self.refresh()
@@ -93,7 +99,12 @@ class ImagesPage(Page):
                 "",
                 "end",
                 node,
-                values=(record["status"], record["backend"], record["seed"] or ""),
+                values=(
+                    record["id"],
+                    record["status"],
+                    record["backend"],
+                    record["seed"] or "",
+                ),
                 text=str(record["id"]),
             )
         if selected and self.tree.exists(selected[0]):

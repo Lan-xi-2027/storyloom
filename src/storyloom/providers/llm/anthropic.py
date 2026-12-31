@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from storyloom.config import LLMConfig
-from storyloom.providers.base import LLMProvider
+from storyloom.providers.base import ChatResult, LLMProvider, ToolCall, parse_tool_arguments
 from storyloom.providers.errors import ProviderFailure, check_response, map_network_error
 
 
@@ -144,3 +144,120 @@ class AnthropicProvider(LLMProvider):
             return json.loads(str(text))
         except json.JSONDecodeError as exc:
             raise ProviderFailure("response") from exc
+
+    @staticmethod
+    def _convert_messages(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
+        """Translate OpenAI-style history (including tool calls) into Anthropic messages."""
+        system_parts: list[str] = []
+        converted: list[dict[str, Any]] = []
+
+        def append(role: str, blocks: list[dict[str, Any]]) -> None:
+            if not blocks:
+                return
+            if converted and converted[-1]["role"] == role:
+                converted[-1]["content"].extend(blocks)
+            else:
+                converted.append({"role": role, "content": blocks})
+
+        for message in messages:
+            role = message.get("role")
+            if role == "system":
+                system_parts.append(str(message.get("content") or ""))
+                continue
+            if role == "assistant":
+                blocks: list[dict[str, Any]] = []
+                content = message.get("content")
+                if content:
+                    blocks.append({"type": "text", "text": str(content)})
+                for call in message.get("tool_calls") or []:
+                    function = call.get("function") or {}
+                    blocks.append(
+                        {
+                            "type": "tool_use",
+                            "id": str(call.get("id") or ""),
+                            "name": str(function.get("name") or ""),
+                            "input": parse_tool_arguments(function.get("arguments")),
+                        }
+                    )
+                append("assistant", blocks)
+                continue
+            if role == "tool":
+                append(
+                    "user",
+                    [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": str(message.get("tool_call_id") or ""),
+                            "content": str(message.get("content") or ""),
+                        }
+                    ],
+                )
+                continue
+            text = str(message.get("content") or "")
+            if text:
+                append("user", [{"type": "text", "text": text}])
+        return "\n".join(part for part in system_parts if part), converted
+
+    @staticmethod
+    def _convert_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        converted: list[dict[str, Any]] = []
+        for item in tools:
+            function = item.get("function") or {}
+            name = str(function.get("name") or "").strip()
+            if not name:
+                continue
+            converted.append(
+                {
+                    "name": name,
+                    "description": str(function.get("description") or ""),
+                    "input_schema": function.get("parameters")
+                    or {"type": "object", "properties": {}},
+                }
+            )
+        return converted
+
+    async def chat_tools(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> ChatResult:
+        system, converted = self._convert_messages(messages)
+        payload: dict[str, Any] = {
+            "model": self.config.model,
+            "messages": converted,
+            "max_tokens": self.config.max_tokens,
+            "stream": False,
+        }
+        if system:
+            payload["system"] = system
+        converted_tools = self._convert_tools(tools)
+        if converted_tools:
+            payload["tools"] = converted_tools
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.base_url,
+                headers=self._headers(),
+                timeout=self.config.timeout_seconds,
+            ) as client:
+                response = await client.post("/v1/messages", json=payload)
+                check_response(response)
+                blocks = response.json().get("content", [])
+        except Exception as exc:
+            raise exc if isinstance(exc, ProviderFailure) else map_network_error(exc) from exc
+        texts: list[str] = []
+        calls: list[ToolCall] = []
+        for block in blocks or []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text":
+                texts.append(str(block.get("text") or ""))
+            elif block.get("type") == "tool_use":
+                name = str(block.get("name") or "").strip()
+                if not name:
+                    continue
+                calls.append(
+                    ToolCall(
+                        id=str(block.get("id") or f"call_{len(calls)}"),
+                        name=name,
+                        arguments=parse_tool_arguments(block.get("input")),
+                    )
+                )
+        return ChatResult(content="".join(texts), tool_calls=calls)

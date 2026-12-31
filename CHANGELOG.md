@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Added
+
+- **Creative agent.** A new "Creative agent" page in the desktop and web app is a persistent, tool-calling assistant focused on writing and illustration. It can list/search/read articles, create or update articles, add or update chapters, list character profiles and relationships, read style templates, turn passages into prompt-workshop items, render them through the configured image backend, list recent images, and optionally run a public web search. Each step streams to the UI as text, tool-call cards, results, and image thumbnails.
+- **Provider tool calling.** OpenAI-compatible providers send `tools` and parse `tool_calls`; Anthropic providers translate the history into `tool_use`/`tool_result` blocks and parse tool-use responses. The offline demo provider runs a deterministic article → prompt → image chain without network access.
+- **Agent conversations.** The new `agent_sessions` and `agent_messages` tables keep conversations and every assistant/tool step, including tool arguments, parsed results and success state. Sessions can be created, opened and deleted; the first message auto-fills an empty title, and an article can be attached as current context.
+- **Agent API:** `GET/POST /api/agent/sessions`, `GET/DELETE /api/agent/sessions/{id}`, and `POST /api/agent/sessions/{id}/messages` (SSE events: `delta`, `tool_call`, `tool_result`, `error`, `cancelled`, `done`).
+- **Demo chain:** in offline demo mode, asking to illustrate an article lists articles, reads one, lists styles, drafts two prompt scenes, renders two local SVG images, and summarizes the result.
+
+### Changed
+
+- Database schema version 5 adds the `agent_sessions` and `agent_messages` tables (automatic migration with a pre-migration backup).
+- Both navigations gain a Creative agent entry between AI writing and Character profiles; the desktop window binds it to Ctrl+7.
+
+### Notes
+
+- The agent requires a model with function-calling support. Models without tool support can still be used for the existing writing and prompt-workshop pages.
+- Rendering images requires a configured ComfyUI/A1111 backend (or demo mode); without one the agent still produces prompt items and explains that rendering is disabled.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added

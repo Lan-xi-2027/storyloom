@@ -13,6 +13,7 @@ from typing import ClassVar
 from storyloom import __version__
 from storyloom.config import StoryConfig
 
+from .agent import AgentPage
 from .articles import ArticlesPage
 from .characters import CharactersPage
 from .i18n import language_name, translate
@@ -45,6 +46,7 @@ class NativeApplication:
     PAGE_CLASSES: ClassVar[dict[str, type[Page]]] = {
         "articles": ArticlesPage,
         "writing": WritingPage,
+        "agent": AgentPage,
         "characters": CharactersPage,
         "relations": RelationsPage,
         "prompts": PromptsPage,
@@ -67,7 +69,7 @@ class NativeApplication:
         scaling = 1.0
         with contextlib.suppress(tk.TclError, ValueError):
             scaling = float(self.root.tk.call("tk", "scaling"))
-        self._compact_navigation = scaling >= 2.2
+        self._compact_navigation = scaling >= 1.75
         self._configure_style()
         self.shell = ttk.Frame(self.root)
         self.shell.pack(fill="both", expand=True)
@@ -109,6 +111,7 @@ class NativeApplication:
         self.root.bind("<Control-4>", lambda _event: self.show_page("prompts"))
         self.root.bind("<Control-5>", lambda _event: self.show_page("settings"))
         self.root.bind("<Control-6>", lambda _event: self.show_page("relations"))
+        self.root.bind("<Control-7>", lambda _event: self.show_page("agent"))
 
     def _shortcut_save(self, _event: tk.Event | None = None) -> str:
         page = self.pages.get(self.current_page)
@@ -484,6 +487,9 @@ class NativeApplication:
         writing = self.pages.get("writing")
         if writing is not None:
             writing.refresh_characters()
+        agent = self.pages.get("agent")
+        if agent is not None:
+            agent.refresh_sessions()
 
     def run(self) -> None:
         self.root.mainloop()

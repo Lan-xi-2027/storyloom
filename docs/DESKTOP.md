@@ -4,12 +4,12 @@ StoryLoom's Windows distribution is a **pure native Tk desktop application**. It
 
 ## Run the portable application
 
-1. Download [`StoryLoom-0.5.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.5.0/StoryLoom-0.5.0-windows-x64-portable.zip).
+1. Download [`StoryLoom-0.6.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.6.0/StoryLoom-0.6.0-windows-x64-portable.zip).
 2. Extract the ZIP and open the `StoryLoom` folder.
 3. Run `StoryLoom.exe`. Python, Node, and WebView2 are not required.
 4. The article library opens directly. To explore without configuration, choose **Settings → Use offline demo**.
 
-The native window includes the article/chapter library, streaming writing with cancellation, a character-profile workspace (extract from articles, edit dossiers, reference them by selection or `@name` while writing, and let AI propose merges for duplicate profiles), a relationship-network page (interactive graph, manual edges, AI-mapped relationships), prompt editing and export, custom style-template management, image preview/retry, provider settings with local/commercial presets and model-list fetch, and portable backup/restore. Closing the window stops background workers and exits the process.
+The native window includes the article/chapter library, streaming writing with cancellation, a creative-agent page (persistent tool-calling conversations that read and edit articles, consult character profiles and relationships, generate illustration prompts, and render images), a character-profile workspace (extract from articles, edit dossiers, reference them by selection or `@name` while writing, and let AI propose merges for duplicate profiles), a relationship-network page (interactive graph, manual edges, AI-mapped relationships), prompt editing and export, custom style-template management, image preview/retry, provider settings with local/commercial presets and model-list fetch, and portable backup/restore. Closing the window stops background workers and exits the process.
 
 The application supports 64-bit Windows 10/11. Local builds are unsigned; a production publisher should sign the executable with their own certificate.
 
@@ -50,6 +50,6 @@ python -m venv .venv
 
 The build script uses PyInstaller in `--onedir --windowed` mode. It includes SQL migrations and packaged styles/workflows, but explicitly excludes FastAPI, uvicorn, Starlette, pywebview, and browser assets. It embeds the original application icon/version information, project license, and dependency notices, then writes a ZIP in `dist/desktop`. Build output is gitignored.
 
-The native smoke test extracts the final ZIP, launches it with a temporary `LOCALAPPDATA`, waits for the real `StoryLoom` window, closes it with `WM_CLOSE`, and checks exit code 0. It verifies that no server/browser components or user data are bundled, then exercises isolated SQLite migrations, streaming writing, three-scene prompts, export, image generation, backup/restore, character extraction, relationship mapping, profile merging, and the relationship-network CRUD.
+The native smoke test extracts the final ZIP, launches it with a temporary `LOCALAPPDATA`, waits for the real `StoryLoom` window, closes it with `WM_CLOSE`, and checks exit code 0. It verifies that no server/browser components or user data are bundled, then exercises isolated SQLite migrations, streaming writing, three-scene prompts, an agent illustration turn, export, image generation, backup/restore, character extraction, relationship mapping, profile merging, and the relationship-network CRUD.
 
 There is no automatic updater. Extract a new portable version to a new directory; user data remains in `%LOCALAPPDATA%\StoryLoom`.

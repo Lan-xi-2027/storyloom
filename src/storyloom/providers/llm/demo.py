@@ -3,10 +3,27 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from typing import Any
 
-from storyloom.providers.base import LLMProvider
+from storyloom.providers.base import ChatResult, LLMProvider, ToolCall
+
+
+def _tool_result(messages: list[dict[str, Any]], name: str) -> dict[str, Any]:
+    for message in reversed(messages):
+        if message.get("role") == "tool" and message.get("name") == name:
+            try:
+                value = json.loads(str(message.get("content") or "{}"))
+            except (TypeError, json.JSONDecodeError):
+                return {}
+            return value if isinstance(value, dict) else {}
+    return {}
+
+
+def _call(messages: list[dict[str, Any]], name: str, arguments: dict[str, Any]) -> ChatResult:
+    step = sum(1 for message in messages if message.get("role") == "tool") + 1
+    return ChatResult(tool_calls=[ToolCall(id=f"demo_call_{step}", name=name, arguments=arguments)])
 
 
 class DemoLLMProvider(LLMProvider):
@@ -63,3 +80,130 @@ class DemoLLMProvider(LLMProvider):
 
         result = await self.chat(messages, stream=False)
         return json.loads(result)
+
+    async def chat_tools(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> ChatResult:
+        """Deterministic offline agent: prose request → article → prompts → render."""
+        last = messages[-1] if messages else {}
+        role = last.get("role")
+        if role == "user":
+            return self._demo_user_step(str(last.get("content") or ""), messages)
+        if role == "tool":
+            return self._demo_tool_step(str(last.get("name") or ""), messages)
+        return ChatResult(content="")
+
+    @staticmethod
+    def _demo_user_step(text: str, messages: list[dict[str, Any]]) -> ChatResult:
+        lowered = text.lower()
+        if any(
+            word in lowered
+            for word in ("插画", "配图", "生图", "图片", "image", "illustration", "picture", "draw")
+        ):
+            return _call(messages, "list_articles", {})
+        if any(word in lowered for word in ("角色", "character", "人物")):
+            return _call(messages, "list_characters", {})
+        if any(word in lowered for word in ("搜索", "搜一下", "查找", "search")):
+            return _call(messages, "search_articles", {"query": text[:80], "limit": 5})
+        return ChatResult(
+            content=(
+                "（离线演示）我是 StoryLoom 创作助手：可以帮你续写与改写文章、整理章节、"
+                "参考角色档案，并把文章片段生成生图提示词后直接调用生图后端。"
+                "试试说「给这篇文章配一张插画」，或直接描述你想写的内容。"
+            )
+        )
+
+    @staticmethod
+    def _demo_tool_step(name: str, messages: list[dict[str, Any]]) -> ChatResult:
+        if name == "list_articles":
+            articles = _tool_result(messages, "list_articles").get("articles") or []
+            if not articles:
+                return ChatResult(content="（离线演示）文章库目前是空的，请先新建或导入一篇文章。")
+            return _call(messages, "read_article", {"article_id": articles[0].get("id")})
+        if name == "read_article":
+            article = _tool_result(messages, "read_article").get("article") or {}
+            if not article.get("content"):
+                return ChatResult(content="（离线演示）没有读到文章正文，请检查文章 ID。")
+            return _call(messages, "list_style_templates", {})
+        if name == "list_style_templates":
+            styles = _tool_result(messages, "list_style_templates").get("styles") or []
+            style_id = str(styles[0].get("id")) if styles else "soft-anime"
+            article = _tool_result(messages, "read_article").get("article") or {}
+            source = str(article.get("content") or article.get("title") or "A quiet scene")
+            arguments: dict[str, Any] = {
+                "source": source[:4000],
+                "style_id": style_id,
+                "scene_count": 2,
+            }
+            if article.get("id") is not None:
+                arguments["article_id"] = article["id"]
+            return _call(messages, "draft_image_prompts", arguments)
+        if name == "draft_image_prompts":
+            result = _tool_result(messages, "draft_image_prompts")
+            run_id = result.get("run_id")
+            if run_id is None:
+                return ChatResult(content="（离线演示）提示词生成失败，无法继续生图。")
+            return _call(messages, "generate_images", {"run_id": run_id})
+        if name == "generate_images":
+            result = _tool_result(messages, "generate_images")
+            images = result.get("images") or []
+            ids = [
+                str(item.get("image_id"))
+                for item in images
+                if isinstance(item, dict) and item.get("image_id") is not None
+            ]
+            failed = result.get("failed") or []
+            if ids:
+                return ChatResult(
+                    content=(
+                        f"（离线演示）已完成：生成了 {len(ids)} 张插画"
+                        f"（图片 ID：{', '.join(ids)}）。打开「图片库」即可查看。"
+                    )
+                )
+            error = failed[0].get("error") if failed and isinstance(failed[0], dict) else ""
+            return ChatResult(
+                content=(
+                    f"（离线演示）图片生成没有成功：{error or '未知错误'}。"
+                    "可以在设置里选择生图后端后再试。"
+                )
+            )
+        if name == "list_characters":
+            characters = _tool_result(messages, "list_characters").get("characters") or []
+            names = "、".join(str(item.get("name")) for item in characters[:10])
+            return ChatResult(
+                content=(
+                    f"（离线演示）角色档案里有 {len(characters)} 位角色"
+                    f"{'：' + names if names else ''}。"
+                )
+            )
+        if name == "get_character_network":
+            network = _tool_result(messages, "get_character_network")
+            nodes = network.get("nodes") or []
+            edges = network.get("edges") or []
+            return ChatResult(
+                content=f"（离线演示）关系网里有 {len(nodes)} 个节点、{len(edges)} 条关系。"
+            )
+        if name == "search_articles":
+            articles = _tool_result(messages, "search_articles").get("articles") or []
+            titles = "、".join(str(item.get("title")) for item in articles[:5])
+            return ChatResult(
+                content=f"（离线演示）找到 {len(articles)} 篇文章{'：' + titles if titles else ''}。"
+            )
+        if name in {"create_article", "update_article", "add_chapter", "update_chapter"}:
+            result = _tool_result(messages, name)
+            payload = result.get("article") or result.get("chapter") or {}
+            if isinstance(payload, dict):
+                return ChatResult(
+                    content=(
+                        f"（离线演示）已完成 {name}："
+                        f"#{payload.get('id', '?')} {payload.get('title', '')}".strip()
+                    )
+                )
+            return ChatResult(content=f"（离线演示）已完成 {name}。")
+        if name == "list_images":
+            images = _tool_result(messages, "list_images").get("images") or []
+            return ChatResult(content=f"（离线演示）图片库最近有 {len(images)} 张图片。")
+        if name == "web_search":
+            snippets = _tool_result(messages, "web_search").get("snippets") or []
+            return ChatResult(content=f"（离线演示）联网搜索返回了 {len(snippets)} 条摘要。")
+        return ChatResult(content="（离线演示）工具调用完成。")

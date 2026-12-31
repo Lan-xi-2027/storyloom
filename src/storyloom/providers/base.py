@@ -2,9 +2,46 @@
 
 from __future__ import annotations
 
+import json
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
 from typing import Any
+
+
+@dataclass(slots=True)
+class ToolCall:
+    """A provider-requested function call, normalized across APIs."""
+
+    id: str
+    name: str
+    arguments: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class ChatResult:
+    """One non-streaming completion that may contain text and/or tool calls."""
+
+    content: str = ""
+    tool_calls: list[ToolCall] = field(default_factory=list)
+
+
+def parse_tool_arguments(raw: Any) -> dict[str, Any]:
+    """Accept dict or JSON-string arguments; never raise on malformed model output."""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return {}
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            return {"_raw_arguments": raw[:4000]}
+        if isinstance(value, dict):
+            return value
+        return {"_raw_arguments": raw[:4000]}
+    return {}
 
 
 class LLMProvider(ABC):
@@ -31,6 +68,16 @@ class LLMProvider(ABC):
     async def chat_json(
         self, messages: list[dict[str, str]], schema: dict[str, Any]
     ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    async def chat_tools(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> ChatResult:
+        """Run one non-streaming completion with tools in OpenAI function-call shape.
+
+        Providers implement native tool calling. A provider without tool support
+        should raise ``ProviderFailure("response")``.
+        """
         raise NotImplementedError
 
 

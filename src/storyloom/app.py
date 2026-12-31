@@ -78,6 +78,7 @@ def create_app(config: StoryConfig | None = None, *, desktop: bool = False) -> F
         )
 
     from storyloom.routes import (
+        agent,
         articles,
         backup,
         characters,
@@ -98,6 +99,7 @@ def create_app(config: StoryConfig | None = None, *, desktop: bool = False) -> F
     app.include_router(setup.router)
     app.include_router(settings.router)
     app.include_router(articles.router)
+    app.include_router(agent.router)
     app.include_router(writing.router)
     app.include_router(characters.router)
     app.include_router(promptlab.router)

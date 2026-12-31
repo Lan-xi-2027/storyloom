@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from storyloom.config import LLMConfig
-from storyloom.providers.base import LLMProvider
+from storyloom.providers.base import ChatResult, LLMProvider, ToolCall, parse_tool_arguments
 from storyloom.providers.errors import ProviderFailure, check_response, map_network_error
 
 _CHAT_SUFFIX = "/chat/completions"
@@ -156,3 +156,39 @@ class OpenAICompatibleProvider(LLMProvider):
             return json.loads(str(text))
         except json.JSONDecodeError as exc:
             raise ProviderFailure("response") from exc
+
+    async def chat_tools(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> ChatResult:
+        payload = {
+            "model": self.config.model,
+            "messages": messages,
+            "stream": False,
+            "max_tokens": self.config.max_tokens,
+        }
+        if tools:
+            payload["tools"] = tools
+        try:
+            async with self._client() as client:
+                response = await client.post(self.config.resolved_chat_path, json=payload)
+                check_response(response)
+                data = response.json()
+                message = data["choices"][0]["message"]
+        except Exception as exc:
+            raise exc if isinstance(exc, ProviderFailure) else map_network_error(exc) from exc
+        calls: list[ToolCall] = []
+        for index, item in enumerate(message.get("tool_calls") or []):
+            if not isinstance(item, dict):
+                continue
+            function = item.get("function") or {}
+            name = str(function.get("name") or "").strip()
+            if not name:
+                continue
+            calls.append(
+                ToolCall(
+                    id=str(item.get("id") or f"call_{index}"),
+                    name=name,
+                    arguments=parse_tool_arguments(function.get("arguments")),
+                )
+            )
+        return ChatResult(content=str(message.get("content") or ""), tool_calls=calls)

@@ -14,11 +14,13 @@ from storyloom.db import Database
 from storyloom.demo import seed_demo
 from storyloom.promptlab.export import export_items
 from storyloom.promptlab.styles import get_style, list_styles
+from storyloom.providers.errors import ProviderFailure
 from storyloom.providers.image.registry import create_image
 from storyloom.providers.llm.catalog import fetch_models as fetch_provider_models
 from storyloom.providers.llm.registry import create_llm
 from storyloom.secrets import SecretStore, SecretStoreError, apply_stored_key
 from storyloom.secrets import default_secret_path as secret_path
+from storyloom.services.agent import AgentService
 from storyloom.services.articles import ArticleService
 from storyloom.services.backup import export_archive, restore_archive
 from storyloom.services.characters import CharacterService
@@ -43,6 +45,7 @@ class NativeRuntime:
         self.characters = CharacterService(self.database)
         self.prompts = PromptService(self.database, config)
         self.images = ImageService(self.database, config)
+        self.agent = AgentService(self.database, config)
         self._image_loop = asyncio.new_event_loop()
         self._image_thread = threading.Thread(
             target=self._run_image_loop, name="storyloom-native-images", daemon=True
@@ -189,6 +192,40 @@ class NativeRuntime:
     def generate_image(self, payload: dict[str, Any]) -> dict[str, Any]:
         future = asyncio.run_coroutine_threadsafe(self.images.generate(payload), self._image_loop)
         return future.result()
+
+    def agent_sessions(self) -> list[dict[str, Any]]:
+        return self.agent.list_sessions()
+
+    def create_agent_session(
+        self, title: str = "", article_id: int | None = None
+    ) -> dict[str, Any]:
+        return self.agent.create_session(title, article_id)
+
+    def agent_session(self, session_id: int) -> dict[str, Any] | None:
+        return self.agent.get_session(session_id)
+
+    def delete_agent_session(self, session_id: int) -> bool:
+        return self.agent.delete_session(session_id)
+
+    async def agent_reply(
+        self,
+        session_id: int,
+        content: str,
+        article_id: int | None = None,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        try:
+            async for event in self.agent.stream_reply(
+                session_id,
+                content,
+                article_id=article_id,
+                should_cancel=should_cancel,
+            ):
+                yield event
+        except ProviderFailure as exc:
+            yield {"type": "error", "kind": exc.kind, "message": exc.kind}
+        except ValueError as exc:
+            yield {"type": "error", "kind": "agent", "message": str(exc)[:500]}
 
     def test_llm(self) -> dict[str, Any]:
         return self.run_async(create_llm(self.config.llm).health())

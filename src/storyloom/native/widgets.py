@@ -39,6 +39,7 @@ COLORS = {
 NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("articles", "▤", "nav.library"),
     ("writing", "✎", "nav.writing"),
+    ("agent", "◆", "nav.agent"),
     ("characters", "◉", "nav.characters"),
     ("relations", "◎", "nav.relations"),
     ("prompts", "✦", "nav.prompts"),

@@ -95,6 +95,21 @@ def demo_business_flow(data_dir: Path) -> None:
         assert result["image_ids"]
         assert runtime.restore_backup(runtime.export_backup())["ok"]
 
+        async def agent_turn(session_id: int) -> list[dict]:
+            return [
+                event async for event in runtime.agent_reply(session_id, "给这篇文章配一张插画", 1)
+            ]
+
+        session = runtime.create_agent_session("smoke", 1)
+        events = asyncio.run(agent_turn(session["id"]))
+        assert events[-1]["type"] == "done"
+        assert any(
+            event["type"] == "tool_result" and event.get("name") == "generate_images"
+            for event in events
+        )
+        assert any(item["id"] == session["id"] for item in runtime.agent_sessions())
+        assert runtime.delete_agent_session(session["id"]) is True
+
         batch = runtime.extract_characters_batch(None)
         assert batch["articles_total"] == 1
         assert {item["name"] for item in batch["items"]} == {"Mara", "The Porter"}
@@ -180,7 +195,10 @@ def main() -> None:
         print(f"PASS: packaged native executable {__version__}")
         print("PASS: native StoryLoom window opened and WM_CLOSE exited with code 0")
         print("PASS: no web server, WebView, browser frontend, or bundled user data")
-        print("PASS: isolated SQLite, streaming writing, prompts, image, export, backup/restore")
+        print(
+            "PASS: isolated SQLite, streaming writing, prompts, image, agent, "
+            "export, backup/restore"
+        )
 
 
 if __name__ == "__main__":

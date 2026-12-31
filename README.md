@@ -1,10 +1,10 @@
 # StoryLoom
 
-**A local-first writing workbench: an article library, AI continuation and rewriting, character profiles extracted from your own articles, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
+**A local-first writing workbench: an article library, AI continuation and rewriting, a tool-calling creative agent that both edits your writing and renders illustrations, character profiles extracted from your own articles, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
 
 [简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
 
-> **v0.5.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+> **v0.6.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
 
 <!-- Add a screenshot or short demo GIF here before publishing. Do not include private writing, local paths, or API keys. -->
 ![Screenshot placeholder](docs/screenshot-placeholder.svg)
@@ -13,6 +13,7 @@
 
 - **Article library:** create, search, read, edit, and organize chapters; single or batch import pasted text, Markdown, TXT, and DOCX/DOCM without extra packages.
 - **AI writing:** continue or rewrite with streaming output and cancellation through OpenAI-compatible or Anthropic APIs; bring character profiles in by selection or `@name`.
+- **Creative agent:** a tool-calling assistant page in both the desktop and web app. It reads, searches, creates and edits articles and chapters, consults character profiles and relationships, turns a passage into illustration prompts, and renders them through the configured image backend. Conversations persist, and each step shows live tool-call cards and generated image thumbnails. Works with tool-calling OpenAI-compatible or Anthropic models, plus a deterministic offline demo chain.
 - **Character profiles:** extract detailed dossiers (age, gender, appearance, personality, background, relationships, catchphrases, speech style and more) from one article or a batch of selected articles (or all of them) with the configured LLM, edit them by hand, and reference them during writing.
 - **Relationship network:** a new desktop and web page renders characters as an interactive graph of labeled relationships; add, edit or delete edges by hand, or let AI map them from the stored character profiles (AI edges refresh on each run, manual edges stay).
 - **AI organize characters:** one action reviews the whole roster for duplicate profiles and proposes merges (for example 阿绫 into 乐正绫, 天依 into 洛天依) with reasons; you confirm before anything changes. The prompts keep different people apart (乐正绫 vs 洛天依; 蓝晞, 蓝晓 and 蓝汐 stay separate), and optionally look up simple nickname facts online (can be turned off).
@@ -30,7 +31,7 @@
 
 ### Windows desktop app (no Python required)
 
-Download and extract [`StoryLoom-0.5.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.5.0/StoryLoom-0.5.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-0.6.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.6.0/StoryLoom-0.6.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
 
 This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, character profiles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. API keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json`, never in `config.toml` or backups. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 
@@ -163,6 +164,19 @@ Node IDs are not hard-coded in the provider. Missing nodes or fields produce rea
 6. Send a scene to the image queue and inspect its seed, backend, model, duration, and errors in the image library.
 
 Length warnings are advisory; prompts are never silently truncated. Chinese references are not sent to image backends.
+
+## Creative agent
+
+Open **Creative agent** in the desktop or web app, optionally pick an article to keep as context, and describe what you want in natural language — for example "write the next scene for this chapter" or "make two illustrations for this passage". The agent runs a tool-calling loop with your configured model:
+
+- **Writing tools:** search, list and read articles; create or update an article; add or update a chapter. Read tools are always available; write tools change the library only when your request implies it, and the agent reports what changed.
+- **Character tools:** list character profiles, read the relationship network, and list style templates so names and details stay consistent.
+- **Image tools:** `draft_image_prompts` turns a passage into the bilingual prompt items used by the prompt workshop; `generate_images` sends selected items to the configured ComfyUI/A1111 backend and stores the results in the image library. Without an image backend the agent still delivers the prompts and explains why nothing was rendered; `list_images` looks up recent results.
+- **Other tools:** `web_search` fetches short public snippets only when the model decides it needs online facts.
+
+Each turn streams text and tool events over SSE (`delta`, `tool_call`, `tool_result`, `error`, `cancelled`, `done`). Conversations are saved locally, so you can reopen earlier sessions and see every tool call and its result, including generated image thumbnails. Models must support function calling (OpenAI-compatible `tools`, or Anthropic Messages API tools). In offline demo mode, asking to illustrate an article runs a deterministic chain: list articles → read → choose a style → draft two prompts → render two local SVG images → summarize.
+
+Agent API: `GET/POST /api/agent/sessions`, `GET/DELETE /api/agent/sessions/{id}`, and `POST /api/agent/sessions/{id}/messages` (server-sent events). Tool calls execute against the same local services as the rest of the app; nothing beyond your configured LLM, configured image backend, or an explicit `web_search` call sends data out.
 
 ## Data, privacy, and security
 

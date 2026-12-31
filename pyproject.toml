@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "storyloom"
-version = "0.5.0"
-description = "A local-first writing workbench with an article library, AI writing, and an image-prompt workshop."
+version = "0.6.0"
+description = "A local-first writing workbench with an article library, AI writing, a creative agent, and an image-prompt workshop."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -103,6 +103,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["B011"]
 "src/storyloom/demo.py" = ["E501", "RUF001"]
+"src/storyloom/providers/llm/demo.py" = ["E501", "RUF001"]
 "src/storyloom/providers/image/demo.py" = ["E501"]
 "src/storyloom/routes/articles.py" = ["B008"]
 "src/storyloom/services/writing.py" = ["E501"]

@@ -214,15 +214,20 @@ class CharactersPage(Page):
         dialog.title(self.t("characters.extract"))
         dialog.configure(background=COLORS["surface"])
         dialog.transient(self.winfo_toplevel())
-        dialog.geometry("460x420")
+        dialog.resizable(True, True)
         ttk.Label(
             dialog,
             text=self.t("characters.chooseArticles"),
             style="CardLabel.TLabel",
             wraplength=420,
-        ).pack(anchor="w", padx=16, pady=(16, 8))
+        ).pack(anchor="w", padx=16, pady=(16, 6))
+        controls = tk.Frame(dialog, background=COLORS["surface"])
+        controls.pack(fill="x", padx=16, pady=(0, 6))
+        hint = ttk.Label(controls, text="", style="CardMuted.TLabel", wraplength=420)
+        buttons = tk.Frame(dialog, background=COLORS["surface"])
+        buttons.pack(side="bottom", fill="x", padx=16, pady=12)
+        ttk.Button(buttons, text=self.t("common.cancel"), command=dialog.destroy).pack(side="right")
         list_frame = tk.Frame(dialog, background=COLORS["surface"])
-        list_frame.pack(fill="both", expand=True, padx=16)
         scrollbar = ttk.Scrollbar(list_frame, orient="vertical")
         tree = ttk.Treeview(
             list_frame,
@@ -234,21 +239,74 @@ class CharactersPage(Page):
         scrollbar.configure(command=tree.yview)
         scrollbar.pack(side="right", fill="y")
         tree.pack(side="left", fill="both", expand=True)
+        tree.column("#0", width=330)
         for article in articles:
             tree.insert("", "end", str(article["id"]), text=article["title"])
-        buttons = tk.Frame(dialog, background=COLORS["surface"])
-        buttons.pack(fill="x", padx=16, pady=12)
-        ttk.Button(
-            buttons,
-            text=self.t("characters.selectAll"),
-            command=lambda: tree.selection_set(tree.get_children()),
-        ).pack(side="left")
-        ttk.Button(
-            buttons,
-            text=self.t("characters.clearSelection"),
-            command=lambda: tree.selection_remove(tree.selection()),
-        ).pack(side="left", padx=(8, 0))
-        ttk.Button(buttons, text=self.t("common.cancel"), command=dialog.destroy).pack(side="right")
+        rows = tree.get_children()
+        list_frame.pack(fill="both", expand=True, padx=16, pady=(0, 4))
+
+        def update_hint(_event: tk.Event | None = None) -> None:
+            hint.configure(
+                text=self.t("characters.selectHint").format(
+                    selected=len(tree.selection()), total=len(rows)
+                )
+            )
+
+        def select_all() -> None:
+            if rows:
+                tree.selection_set(*rows)
+
+        def clear_all() -> None:
+            tree.selection_remove(*tree.selection())
+
+        hint.pack(anchor="w")
+        ttk.Button(controls, text=self.t("characters.selectAll"), command=select_all).pack(
+            side="left"
+        )
+        ttk.Button(controls, text=self.t("characters.clearSelection"), command=clear_all).pack(
+            side="left", padx=(8, 0)
+        )
+        tree.bind("<<TreeviewSelect>>", update_hint)
+        update_hint()
+
+        drag: dict[str, str] = {"anchor": ""}
+
+        def press(event: tk.Event) -> None:
+            drag["anchor"] = tree.identify_row(event.y)
+
+        def motion(event: tk.Event) -> str | None:
+            anchor = drag["anchor"]
+            if not anchor or not rows:
+                return None
+            view_height = tree.winfo_height()
+            y = event.y
+            if y < 1:
+                tree.yview_scroll(-1, "units")
+                y = 1
+            elif y >= view_height:
+                tree.yview_scroll(1, "units")
+                y = view_height - 1
+            row = tree.identify_row(y)
+            if not row:
+                return None
+            start, end = rows.index(anchor), rows.index(row)
+            if start > end:
+                start, end = end, start
+            tree.selection_set(*rows[start : end + 1])
+            return "break"
+
+        def release(_event: tk.Event) -> None:
+            drag["anchor"] = ""
+
+        def select_all_key(_event: tk.Event) -> str:
+            select_all()
+            return "break"
+
+        tree.bind("<ButtonPress-1>", press)
+        tree.bind("<B1-Motion>", motion)
+        tree.bind("<ButtonRelease-1>", release)
+        dialog.bind("<Control-a>", select_all_key)
+        dialog.bind("<Control-A>", select_all_key)
 
         def start() -> None:
             article_ids = [int(node) for node in tree.selection()]
@@ -265,6 +323,16 @@ class CharactersPage(Page):
         ttk.Button(
             buttons, text=self.t("characters.extract"), style="Accent.TButton", command=start
         ).pack(side="right", padx=(0, 8))
+        dialog.update_idletasks()
+        width = max(460, dialog.winfo_reqwidth())
+        height = dialog.winfo_reqheight()
+        screen_height = dialog.winfo_screenheight()
+        height = min(height, max(300, screen_height - 120))
+        parent = self.winfo_toplevel()
+        x = parent.winfo_rootx() + max(0, (parent.winfo_width() - width) // 2)
+        y = parent.winfo_rooty() + max(0, (parent.winfo_height() - height) // 3)
+        dialog.geometry(f"{width}x{height}+{x}+{y}")
+        dialog.minsize(420, 280)
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.grab_set()
         dialog.wait_window()

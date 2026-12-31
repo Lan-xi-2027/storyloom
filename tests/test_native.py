@@ -222,6 +222,102 @@ def test_native_character_extraction_editing_and_writing_context(tmp_path, monke
         gc.collect()
 
 
+def test_native_batch_picker_buttons_visible_and_selection(tmp_path, monkeypatch):
+    pytest.importorskip("tkinter")
+    import tkinter as tk
+
+    from storyloom.native.app import NativeApplication
+
+    runtime = demo_native(tmp_path, monkeypatch)
+    config = runtime.config
+    runtime.close()
+    root = tk.Tk()
+    root.tk.call("tk", "scaling", 2.0)
+    app = None
+    try:
+        app = NativeApplication(config, root=root)
+        for index in range(8):
+            app.runtime.articles.create(f"Picker article {index + 1}", "content")
+        app.show_page("characters")
+        root.update_idletasks()
+        root.update()
+        page = app.pages["characters"]
+        results: dict[str, object] = {}
+
+        def descendants(widget, cls):
+            found = []
+            for child in widget.winfo_children():
+                if child.winfo_class() == cls:
+                    found.append(child)
+                found.extend(descendants(child, cls))
+            return found
+
+        def find_dialog(widget):
+            for child in widget.winfo_children():
+                if isinstance(child, tk.Toplevel):
+                    return child
+                found = find_dialog(child)
+                if found:
+                    return found
+            return None
+
+        def probe():
+            dialog = find_dialog(root)
+            try:
+                dialog.update_idletasks()
+                width, height = dialog.winfo_width(), dialog.winfo_height()
+                buttons = descendants(dialog, "TButton")
+                results["mapped"] = [bool(button.winfo_ismapped()) for button in buttons]
+                results["inside"] = [
+                    button.winfo_rootx() - dialog.winfo_rootx() >= 0
+                    and button.winfo_rootx() - dialog.winfo_rootx() + button.winfo_width() <= width
+                    and button.winfo_rooty() - dialog.winfo_rooty() >= 0
+                    and button.winfo_rooty() - dialog.winfo_rooty() + button.winfo_height()
+                    <= height
+                    for button in buttons
+                ]
+                tree = descendants(dialog, "Treeview")[0]
+                rows = tree.get_children()
+                results["rows"] = len(rows)
+                by_text = {button.cget("text"): button for button in buttons}
+                by_text[page.t("characters.selectAll")].invoke()
+                dialog.update()
+                results["after_all"] = len(tree.selection())
+                by_text[page.t("characters.clearSelection")].invoke()
+                dialog.update()
+                results["after_clear"] = len(tree.selection())
+                boxes = [tree.bbox(row) for row in rows]
+                x = boxes[0][0] + 20
+                tree.event_generate("<ButtonPress-1>", x=x, y=boxes[0][1] + 5)
+                dialog.update()
+                tree.event_generate("<B1-Motion>", x=x, y=boxes[3][1] + 5)
+                dialog.update()
+                tree.event_generate("<ButtonRelease-1>", x=x, y=boxes[3][1] + 5)
+                dialog.update()
+                results["after_drag"] = len(tree.selection())
+                tree.selection_remove(*tree.selection())
+                dialog.update()
+                tree.event_generate("<Control-a>")
+                dialog.update()
+                results["after_ctrl_a"] = len(tree.selection())
+            finally:
+                dialog.destroy()
+
+        root.after(250, probe)
+        page.choose_articles()
+        assert all(results["mapped"])
+        assert all(results["inside"])
+        assert results["rows"] == 9
+        assert results["after_all"] == 9
+        assert results["after_clear"] == 0
+        assert results["after_drag"] == 4
+        assert results["after_ctrl_a"] == 9
+    finally:
+        if app is not None:
+            app.close()
+        gc.collect()
+
+
 def test_native_settings_presets_models_and_stored_key(tmp_path, monkeypatch):
     pytest.importorskip("tkinter")
     from storyloom.native.app import NativeApplication

@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
 
-> **v0.4.2 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+> **v0.4.3 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
 
 <!-- Add a screenshot or short demo GIF here before publishing. Do not include private writing, local paths, or API keys. -->
 ![Screenshot placeholder](docs/screenshot-placeholder.svg)
@@ -28,7 +28,7 @@
 
 ### Windows desktop app (no Python required)
 
-Download and extract [`StoryLoom-0.4.2-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.4.2/StoryLoom-0.4.2-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-0.4.3-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.4.3/StoryLoom-0.4.3-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
 
 This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, character profiles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. API keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json`, never in `config.toml` or backups. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 

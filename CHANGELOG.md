@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-31
+
+### Fixed
+
+- Desktop batch character-profile picker: at 125%–150% display scaling the fixed-height dialog squeezed its button row (Select all, Clear, Generate profiles, Cancel) to zero height so the buttons disappeared. The dialog now sizes to its content, keeps the action row at the bottom, and is resizable.
+
+### Changed
+
+- The desktop article picker supports click-and-drag range selection (box-select across rows, auto-scrolling past the edges) and Ctrl+A to select all, and shows a live selected count.
+
 ## [0.4.2] - 2026-12-31
 
 ### Added

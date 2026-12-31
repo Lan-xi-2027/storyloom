@@ -107,6 +107,10 @@ TEXT = {
     ),
     "characters.selectAll": ("Select all", "全选"),
     "characters.clearSelection": ("Clear", "清空"),
+    "characters.selectHint": (
+        "Selected {selected}/{total} · drag across rows to box-select; Ctrl+A selects all",
+        "已选 {selected}/{total} 篇 · 按住鼠标拖动可框选，Ctrl+A 全选",
+    ),
     "characters.pickArticles": (
         "Select at least one article.",
         "请至少选择一篇文章。",

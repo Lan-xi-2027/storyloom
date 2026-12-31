@@ -12,16 +12,18 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from storyloom import __version__
 from storyloom.config import ConfigurationError, StoryConfig, is_loopback_host, load_config
 from storyloom.db import Database
 from storyloom.errors import AppError
 from storyloom.i18n import negotiate, translate
 from storyloom.providers.errors import ProviderFailure
+from storyloom.security import SecurityError
 
 WEB_DIR = Path(__file__).with_name("web")
 
 
-def create_app(config: StoryConfig | None = None) -> FastAPI:
+def create_app(config: StoryConfig | None = None, *, desktop: bool = False) -> FastAPI:
     selected = config or load_config()
     database = Database(selected.data_dir)
     database.initialize()
@@ -38,7 +40,7 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
 
     app = FastAPI(
         title="StoryLoom",
-        version="0.1.0",
+        version=__version__,
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -46,6 +48,11 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
     )
     app.state.config = selected
     app.state.database = database
+    app.state.desktop = desktop
+
+    @app.exception_handler(SecurityError)
+    async def security_error(_request: Request, exc: SecurityError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
     @app.exception_handler(AppError)
     async def app_error(request: Request, exc: AppError) -> JSONResponse:
@@ -94,7 +101,7 @@ def create_app(config: StoryConfig | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict:
-        return {"ok": True, "version": "0.1.0", "demo": app.state.config.app.demo_mode}
+        return {"ok": True, "version": __version__, "demo": app.state.config.app.demo_mode}
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 

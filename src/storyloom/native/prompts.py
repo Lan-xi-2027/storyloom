@@ -1,0 +1,248 @@
+"""Native prompt workshop with editable scene fields and local exports."""
+
+from __future__ import annotations
+
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, ttk
+from typing import Any
+
+from .widgets import Page, get_text, labeled_text, set_text
+
+SIZES = {"1024 × 1024": (1024, 1024), "832 × 1216": (832, 1216), "1216 × 832": (1216, 832)}
+
+
+class PromptsPage(Page):
+    def _build(self) -> None:
+        self.article: dict[str, Any] | None = None
+        self.run: dict[str, Any] | None = None
+        self.item: dict[str, Any] | None = None
+        self.styles: dict[str, dict[str, Any]] = {}
+        self.heading(self.t("nav.prompts"), self.t("prompts.subtitle"))
+        source_frame, self.source = labeled_text(self, self.t("prompts.source"), height=6)
+        source_frame.pack(fill="x")
+        controls = ttk.Frame(self)
+        controls.pack(fill="x", pady=10)
+        ttk.Label(controls, text=self.t("prompts.style")).pack(side="left")
+        self.style = ttk.Combobox(controls, state="readonly", width=24)
+        self.style.pack(side="left", padx=6)
+        ttk.Label(controls, text=self.t("prompts.count")).pack(side="left")
+        self.count = ttk.Spinbox(controls, from_=1, to=12, width=4)
+        self.count.set(3)
+        self.count.pack(side="left", padx=6)
+        ttk.Label(controls, text=self.t("prompts.size")).pack(side="left")
+        self.size = ttk.Combobox(controls, state="readonly", values=list(SIZES), width=12)
+        self.size.set(next(iter(SIZES)))
+        self.size.pack(side="left", padx=6)
+        self.generate_button = ttk.Button(
+            controls,
+            text=self.t("prompts.generate"),
+            style="Accent.TButton",
+            command=self.generate,
+        )
+        self.generate_button.pack(side="right")
+        body = ttk.Panedwindow(self, orient="horizontal")
+        body.pack(fill="both", expand=True)
+        history = ttk.Frame(body, width=180)
+        editor = ttk.Frame(body, padding=(14, 0, 0, 0))
+        body.add(history, weight=0)
+        body.add(editor, weight=1)
+        top_history = ttk.Frame(history)
+        top_history.pack(fill="x")
+        ttk.Label(top_history, text=self.t("prompts.history"), style="FieldLabel.TLabel").pack(
+            side="left"
+        )
+        ttk.Button(top_history, text="↻", width=3, command=self.refresh_history).pack(side="right")
+        self.history = ttk.Treeview(history, show="tree", selectmode="browse")
+        self.history.pack(fill="both", expand=True, pady=(6, 0))
+        self.history.bind("<<TreeviewSelect>>", self.select_history)
+        scene_bar = ttk.Frame(editor)
+        scene_bar.pack(fill="x", pady=(0, 6))
+        ttk.Label(scene_bar, text=self.t("prompts.scene")).pack(side="left")
+        self.scene = ttk.Combobox(scene_bar, state="readonly", width=14)
+        self.scene.pack(side="left", padx=6)
+        self.scene.bind("<<ComboboxSelected>>", self.select_scene)
+        ttk.Button(scene_bar, text=self.t("prompts.saveItem"), command=self.save_item).pack(
+            side="right"
+        )
+        tabs = ttk.Notebook(editor)
+        tabs.pack(fill="both", expand=True)
+        positive_frame, self.positive = labeled_text(tabs, self.t("prompts.positive"), height=8)
+        negative_frame, self.negative = labeled_text(tabs, self.t("prompts.negative"), height=8)
+        style_frame, self.style_en = labeled_text(tabs, self.t("prompts.styleEn"), height=8)
+        reference_frame, self.reference = labeled_text(
+            tabs, self.t("prompts.translation"), height=8
+        )
+        tabs.add(positive_frame, text="Positive")
+        tabs.add(negative_frame, text="Negative")
+        tabs.add(style_frame, text="Style")
+        tabs.add(reference_frame, text="中文对照")
+        final_frame, self.final = labeled_text(editor, self.t("prompts.final"), height=4)
+        final_frame.pack(fill="x", pady=(8, 6))
+        bottom = ttk.Frame(editor)
+        bottom.pack(fill="x")
+        ttk.Button(bottom, text=self.t("common.copy"), command=self.copy_final).pack(side="left")
+        self.english_only = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            bottom, text=self.t("prompts.englishOnly"), variable=self.english_only
+        ).pack(side="left", padx=8)
+        ttk.Button(bottom, text=self.t("prompts.exportRun"), command=self.export_run).pack(
+            side="left"
+        )
+        ttk.Button(
+            bottom,
+            text=self.t("prompts.generateImage"),
+            style="Accent.TButton",
+            command=self.generate_image,
+        ).pack(side="right")
+        self.refresh_styles()
+        self.refresh_history()
+
+    def refresh_styles(self) -> None:
+        self.styles = {
+            f"{style['name']} / {style['name_en']}": style for style in self.runtime.styles()
+        }
+        self.style["values"] = list(self.styles)
+        if self.styles and not self.style.get():
+            self.style.set(next(iter(self.styles)))
+
+    def set_source(self, content: str, article: dict[str, Any] | None = None) -> None:
+        set_text(self.source, content)
+        self.article = article
+
+    def generate(self) -> None:
+        source = get_text(self.source).strip()
+        style = self.styles.get(self.style.get())
+        if not source or not style:
+            self.app.show_error(self.t("writing.empty"))
+            return
+        width, height = SIZES[self.size.get()]
+        self.generate_button.state(["disabled"])
+
+        def work() -> dict[str, Any]:
+            return self.runtime.generate_prompts(
+                source,
+                style["id"],
+                int(self.count.get()),
+                width,
+                height,
+                False,
+                self.article["id"] if self.article else None,
+            )
+
+        def done(result: dict[str, Any]) -> None:
+            self.generate_button.state(["!disabled"])
+            self.show_run(result)
+            self.refresh_history(result["id"])
+            self.app.set_status(self.t("prompts.generated"))
+
+        self.run_background(work, done)
+
+    def refresh_history(self, select_id: int | None = None) -> None:
+        self.history.delete(*self.history.get_children())
+        for run in self.runtime.prompts.history():
+            node = str(run["id"])
+            label = f"#{run['id']}  {run['style_name']}  ({run['scene_count']})"
+            self.history.insert("", "end", node, text=label)
+        if select_id and self.history.exists(str(select_id)):
+            self.history.selection_set(str(select_id))
+
+    def select_history(self, _event: tk.Event | None = None) -> None:
+        selection = self.history.selection()
+        if selection:
+            result = self.runtime.prompts.get_run(int(selection[0]))
+            if result:
+                self.show_run(result)
+
+    def show_run(self, result: dict[str, Any]) -> None:
+        self.run = result
+        set_text(self.source, result["source_text"])
+        self.scene["values"] = [
+            f"{self.t('prompts.scene')} {item['scene_index']}" for item in result["items"]
+        ]
+        if result["items"]:
+            self.scene.current(0)
+            self.show_item(result["items"][0])
+
+    def select_scene(self, _event: tk.Event | None = None) -> None:
+        if self.run and self.scene.current() >= 0:
+            self.show_item(self.run["items"][self.scene.current()])
+
+    def show_item(self, item: dict[str, Any]) -> None:
+        self.item = item
+        set_text(self.positive, item["positive_en"])
+        set_text(self.negative, item["negative_en"])
+        set_text(self.style_en, item["style_en"])
+        reference = (
+            f"{item['positive_zh']}\n\n{item['negative_zh']}\n\n"
+            f"{item['style_zh']}\n\n{item['notes']}"
+        )
+        set_text(self.reference, reference.strip())
+        set_text(self.final, item["final_positive"])
+
+    def save_item(self) -> bool:
+        if not self.item:
+            return False
+        values = {
+            "positive_en": get_text(self.positive),
+            "negative_en": get_text(self.negative),
+            "style_en": get_text(self.style_en),
+        }
+        result = self.runtime.update_prompt(self.item["id"], values)
+        index = self.scene.current()
+        if self.run:
+            self.run["items"][index] = result
+        self.item = result
+        set_text(self.final, result["final_positive"])
+        self.app.set_status(self.t("prompts.saved"))
+        return True
+
+    def copy_final(self) -> None:
+        self.clipboard_clear()
+        self.clipboard_append(get_text(self.final))
+
+    def export_run(self) -> None:
+        if not self.run:
+            self.app.show_error(self.t("prompts.selectRun"))
+            return
+        filename = filedialog.asksaveasfilename(
+            parent=self,
+            defaultextension=".json",
+            initialfile=f"prompt-run-{self.run['id']}.json",
+            filetypes=[("JSON", "*.json"), ("CSV", "*.csv"), ("Text", "*.txt")],
+        )
+        if not filename:
+            return
+        fmt = Path(filename).suffix.lower().lstrip(".")
+        if fmt not in {"json", "csv", "txt"}:
+            self.app.show_error("Choose JSON, CSV, or TXT.")
+            return
+        try:
+            content = self.runtime.export_prompts(self.run["id"], fmt, self.english_only.get())
+            Path(filename).write_text(content, encoding="utf-8")
+        except (OSError, ValueError) as exc:
+            self.app.show_error(str(exc))
+
+    def generate_image(self) -> None:
+        if not self.run or not self.item:
+            self.app.show_error(self.t("prompts.selectRun"))
+            return
+        self.save_item()
+        payload = {
+            "prompt_item_id": self.item["id"],
+            "run_id": self.run["id"],
+            "positive": self.item["final_positive"],
+            "negative": self.item["negative_en"],
+            "width": self.run["width"],
+            "height": self.run["height"],
+            "seed": -1,
+        }
+
+        def work() -> dict[str, Any]:
+            return self.runtime.generate_image(payload)
+
+        def done(_result: dict[str, Any]) -> None:
+            self.app.pages["images"].refresh()
+            self.app.show_page("images")
+
+        self.run_background(work, done)

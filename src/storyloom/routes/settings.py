@@ -15,6 +15,7 @@ def settings(request: Request) -> dict:
     return {
         "config": config.public_dict(),
         "demo": config.app.demo_mode,
+        "desktop": getattr(request.app.state, "desktop", False),
         "translations": {
             language: json.loads((i18n_dir / f"{language}.json").read_text(encoding="utf-8"))
             for language in ("en-US", "zh-CN")

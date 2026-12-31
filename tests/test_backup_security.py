@@ -4,12 +4,11 @@ import sqlite3
 import zipfile
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from storyloom.app import create_app
 from storyloom.db import Database
-from storyloom.security import safe_child
+from storyloom.security import SecurityError, safe_child
 from storyloom.services.backup import export_archive, restore_archive
 from tests.test_bootstrap import demo_config
 
@@ -53,9 +52,9 @@ def test_backup_rejects_non_database(tmp_path):
 
 
 def test_path_traversal_guard(tmp_path):
-    with pytest.raises(HTTPException):
+    with pytest.raises(SecurityError):
         safe_child(tmp_path, "../secret")
-    with pytest.raises(HTTPException):
+    with pytest.raises(SecurityError):
         safe_child(tmp_path, "images/../../secret")
     assert safe_child(tmp_path, "images/ok.png") == tmp_path / "images" / "ok.png"
 

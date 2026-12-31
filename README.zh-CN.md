@@ -4,7 +4,7 @@
 
 [English](README.md) · MIT 许可证 · Python 3.10+ · FastAPI + SQLite + 原生 HTML/CSS/JS
 
-> v0.1.0 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
+> v0.2.0 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
 
 <!-- 发布前可替换为不含个人文章、路径或密钥的截图/GIF。 -->
 ![截图占位](docs/screenshot-placeholder.svg)
@@ -24,7 +24,15 @@
 
 ## 30 秒快速开始
 
-### 离线体验
+### Windows 桌面软件（无需 Python）
+
+1. 下载并解压 `StoryLoom-0.2.0-windows-x64-portable.zip`。
+2. 双击 `StoryLoom.exe`，整个 `StoryLoom` 文件夹需要一起保留。
+3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或配置自己的模型服务。
+
+这是 Windows 10/11 x64 原生免安装版，使用 Tk 桌面控件，不启动网页服务、不打开浏览器，也不依赖 WebView2 或 Node。关闭窗口会结束后台任务并退出。配置、文章和图片位于 `%LOCALAPPDATA%\StoryLoom`；演示数据单独放在 `demo-data`，不会覆盖正式数据。移动 EXE 或解压目录不影响数据。未签名程序可能触发 SmartScreen，请只运行可信来源的构建，发布者可按 `docs/DESKTOP.md` 自行构建。
+
+### 源码离线体验
 
 ```bash
 git clone https://github.com/Lan-xi-2027/storyloom.git
@@ -209,7 +217,7 @@ uv run python -m build
 
 ## 路线图
 
-v0.1.0 之后的候选方向（非承诺）：更便利的风格管理、章节组织、provider 能力、浏览器可访问性检查与可选打包。Docker 为可选项，不是 v0.1.0 必需。
+后续候选方向（非承诺）：更便利的章节组织、provider 能力、可访问性检查、桌面安装器与可选代码签名。Docker 为可选项，不是当前版本必需。
 
 ## 许可证
 

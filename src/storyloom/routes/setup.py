@@ -103,6 +103,17 @@ async def models(payload: SetupPayload) -> dict[str, list[str]]:
         ) from exc
 
 
+@router.post("/demo")
+def start_demo(request: Request) -> dict[str, bool]:
+    if not getattr(request.app.state, "desktop", False):
+        raise HTTPException(status_code=404, detail="Desktop demo mode is unavailable here.")
+    from storyloom.desktop.state import set_demo
+
+    set_demo(True)
+    request.app.state.request_restart()
+    return {"ok": True, "restart_required": True}
+
+
 @router.post("")
 def save(payload: SetupPayload, request: Request) -> dict[str, Any]:
     config = _validated(payload)
@@ -111,19 +122,31 @@ def save(payload: SetupPayload, request: Request) -> dict[str, Any]:
         raise HTTPException(
             status_code=409, detail="config.toml already exists; edit it in Settings."
         )
-    destination.write_text(_render_toml(config), encoding="utf-8")
+    temporary = destination.with_suffix(".toml.tmp")
     try:
-        tomllib.loads(destination.read_text(encoding="utf-8"))
+        temporary.write_text(_render_toml(config), encoding="utf-8")
+        tomllib.loads(temporary.read_text(encoding="utf-8"))
+        temporary.replace(destination)
     except Exception:
-        destination.unlink(missing_ok=True)
+        temporary.unlink(missing_ok=True)
         raise
     config.source_path = destination.resolve()
     previous = request.app.state.config
-    if previous.app.demo_mode != config.app.demo_mode or previous.data_dir != config.data_dir:
+    desktop = getattr(request.app.state, "desktop", False)
+    if desktop and previous.app.demo_mode:
+        from storyloom.desktop.state import set_demo
+
+        set_demo(False)
+    if previous.app.demo_mode != config.app.demo_mode or (
+        previous.data_dir != config.data_dir and not desktop
+    ):
         return {
             "ok": True,
             "restart_required": True,
             "config": config.public_dict(),
         }
     request.app.state.config = config
+    if desktop and previous.app.demo_mode:
+        request.app.state.request_restart()
+        return {"ok": True, "restart_required": True, "config": config.public_dict()}
     return {"ok": True, "restart_required": False, "config": config.public_dict()}

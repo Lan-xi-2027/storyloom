@@ -1,0 +1,126 @@
+"""Direct desktop services shared by native widgets and packaging tests."""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+
+from storyloom.config import StoryConfig
+from storyloom.db import Database
+from storyloom.demo import seed_demo
+from storyloom.promptlab.export import export_items
+from storyloom.promptlab.styles import get_style, list_styles
+from storyloom.providers.image.registry import create_image
+from storyloom.providers.llm.registry import create_llm
+from storyloom.services.articles import ArticleService
+from storyloom.services.backup import export_archive, restore_archive
+from storyloom.services.images import ImageService
+from storyloom.services.promptlab import PromptService, generate_scenes
+from storyloom.services.writing import writing_messages
+
+
+class NativeRuntime:
+    """Own desktop state without FastAPI, uvicorn, sockets, or WebView."""
+
+    def __init__(self, config: StoryConfig):
+        self.config = config
+        self.database = Database(config.data_dir)
+        self.database.initialize()
+        if config.app.demo_mode:
+            seed_demo(self.database)
+        self.articles = ArticleService(self.database)
+        self.prompts = PromptService(self.database, config)
+        self.images = ImageService(self.database, config)
+        self._image_loop = asyncio.new_event_loop()
+        self._image_thread = threading.Thread(
+            target=self._run_image_loop, name="storyloom-native-images", daemon=True
+        )
+        self._image_thread.start()
+
+    def _run_image_loop(self) -> None:
+        asyncio.set_event_loop(self._image_loop)
+        self._image_loop.run_forever()
+
+    @staticmethod
+    def run_async(coroutine: Any) -> Any:
+        return asyncio.run(coroutine)
+
+    def styles(self) -> list[dict[str, Any]]:
+        return [style.model_dump() for style in list_styles(self.config.data_dir)]
+
+    async def write(self, mode: str, text: str, instruction: str) -> AsyncIterator[str]:
+        provider = create_llm(self.config.llm)
+        result = await provider.chat(
+            writing_messages(mode, text, instruction),
+            stream=True,
+        )
+        if isinstance(result, str):
+            yield result
+        else:
+            async for token in result:
+                yield token
+
+    def generate_prompts(
+        self,
+        source: str,
+        style_id: str,
+        count: int,
+        width: int,
+        height: int,
+        create_image: bool,
+        article_id: int | None = None,
+    ) -> dict[str, Any]:
+        if (width, height) not in {(1024, 1024), (832, 1216), (1216, 832)}:
+            raise ValueError("Choose a supported image size.")
+        style = get_style(self.config.data_dir, style_id)
+        if style is None:
+            raise ValueError("Style not found.")
+        scenes = self.run_async(generate_scenes(create_llm(self.config.llm), source, style, count))
+        return self.prompts.persist(
+            source, style, scenes, article_id, None, width, height, create_image
+        )
+
+    def update_prompt(self, item_id: int, values: dict[str, Any]) -> dict[str, Any]:
+        result = self.prompts.update_item(item_id, values)
+        if result is None:
+            raise ValueError("Prompt item not found.")
+        return result
+
+    def export_prompts(self, run_id: int, fmt: str, english_only: bool) -> str:
+        result = self.prompts.get_run(run_id)
+        if result is None:
+            raise ValueError("Prompt run not found.")
+        return export_items(result["items"], fmt, english_only)[0]
+
+    def generate_image(self, payload: dict[str, Any]) -> dict[str, Any]:
+        future = asyncio.run_coroutine_threadsafe(self.images.generate(payload), self._image_loop)
+        return future.result()
+
+    def test_llm(self) -> dict[str, Any]:
+        return self.run_async(create_llm(self.config.llm).health())
+
+    def test_image(self) -> dict[str, Any]:
+        if self.config.image.provider == "none":
+            return {"ok": True, "provider": "none"}
+        return self.run_async(create_image(self.config.image, self.config).health())
+
+    def export_backup(self) -> bytes:
+        return export_archive(self.database, self.config)
+
+    def restore_backup(self, content: bytes) -> dict[str, Any]:
+        return restore_archive(self.database, content)
+
+    def close(self) -> None:
+        if self._image_thread.is_alive():
+            self._image_loop.call_soon_threadsafe(self._image_loop.stop)
+            self._image_thread.join(timeout=10)
+        if self._image_thread.is_alive():
+            raise RuntimeError("The native image worker did not stop cleanly.")
+        self._image_loop.close()
+
+    @property
+    def data_dir(self) -> Path:
+        return self.config.data_dir

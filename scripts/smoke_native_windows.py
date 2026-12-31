@@ -1,0 +1,159 @@
+"""Exercise the packaged native window and database with isolated test data."""
+
+from __future__ import annotations
+
+import asyncio
+import ctypes
+import os
+import sqlite3
+import subprocess
+import tempfile
+import time
+import zipfile
+from ctypes import wintypes
+from pathlib import Path
+
+from storyloom import __version__
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / "dist" / "desktop" / f"StoryLoom-{__version__}-windows-x64-portable.zip"
+WM_CLOSE = 0x0010
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+def window_handle(pid: int, timeout: float = 45) -> int:
+    user32 = ctypes.windll.user32
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        found: list[int] = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def callback(handle: int, _parameter: int, found: list[int] = found) -> bool:
+            process_id = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(handle, ctypes.byref(process_id))
+            if process_id.value == pid and user32.IsWindowVisible(handle):
+                length = user32.GetWindowTextLengthW(handle)
+                title = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(handle, title, length + 1)
+                if title.value == "StoryLoom":
+                    found.append(handle)
+            return True
+
+        user32.EnumWindows(callback, 0)
+        if found:
+            return found[0]
+        time.sleep(0.2)
+    raise TimeoutError("The native StoryLoom window did not appear.")
+
+
+def demo_business_flow(data_dir: Path) -> None:
+    """Run the same direct services packaged in the executable, without any HTTP API."""
+    from storyloom.config import StoryConfig
+    from storyloom.native.runtime import NativeRuntime
+
+    config = StoryConfig.model_validate(
+        {
+            "app": {"data_dir": str(data_dir), "demo_mode": True},
+            "llm": {"provider": "demo", "model": "local-demo"},
+            "image": {"provider": "demo"},
+        }
+    )
+    runtime = NativeRuntime(config)
+    try:
+        assert runtime.articles.list()[0]["title"] == "The Last Train to Bellweather"
+
+        async def writing() -> str:
+            tokens = []
+            async for token in runtime.write("continue", "The station waited.", ""):
+                tokens.append(token)
+            return "".join(tokens)
+
+        assert "station lights" in asyncio.run(writing())
+        run = runtime.generate_prompts(
+            "A quiet station waits beneath the evening rain.",
+            "soft-anime",
+            3,
+            1024,
+            1024,
+            False,
+        )
+        assert len(run["items"]) == 3
+        item = run["items"][0]
+        runtime.update_prompt(item["id"], {"positive_en": "rainy station lights"})
+        assert runtime.export_prompts(run["id"], "json", True)
+        result = runtime.generate_image(
+            {
+                "prompt_item_id": item["id"],
+                "run_id": run["id"],
+                "positive": item["final_positive"],
+                "negative": item["negative_en"],
+                "width": 1024,
+                "height": 1024,
+                "seed": -1,
+            }
+        )
+        assert result["image_ids"]
+        assert runtime.restore_backup(runtime.export_backup())["ok"]
+    finally:
+        runtime.close()
+
+
+def main() -> None:
+    if not ARCHIVE.is_file():
+        raise SystemExit("Build the native desktop application first.")
+    with tempfile.TemporaryDirectory(prefix="storyloom-native-exe-") as directory:
+        root = Path(directory)
+        with zipfile.ZipFile(ARCHIVE) as package:
+            assert package.testzip() is None
+            names = package.namelist()
+            assert not any(
+                name.lower().endswith((".db", ".sqlite", ".env", "config.toml")) for name in names
+            )
+            forbidden = (
+                "fastapi",
+                "uvicorn",
+                "starlette",
+                "webview",
+                "web/templates",
+                "web/static",
+            )
+            assert not any(any(part in name.lower() for part in forbidden) for name in names)
+            package.extractall(root / "unpacked")
+        executable = root / "unpacked" / "StoryLoom" / "StoryLoom.exe"
+        assert executable.is_file()
+        environment = os.environ.copy()
+        environment["LOCALAPPDATA"] = str(root / "local-data")
+        environment.pop("STORYLOOM_CONFIG", None)
+        environment.pop("STORYLOOM_LLM_API_KEY", None)
+        process = subprocess.Popen([str(executable), "--demo"], cwd=root, env=environment)
+        try:
+            handle = window_handle(process.pid)
+            assert process.poll() is None
+            ctypes.windll.user32.ShowWindow(handle, 5)
+            ctypes.windll.user32.SetForegroundWindow(handle)
+            time.sleep(2)
+            ctypes.windll.user32.PostMessageW(handle, WM_CLOSE, 0, 0)
+            process.wait(timeout=20)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)
+        assert process.returncode == 0, process.returncode
+        demo_data = root / "local-data" / "StoryLoom" / "demo-data"
+        assert (demo_data / "storyloom.db").is_file()
+        assert not (root / "local-data" / "StoryLoom" / "data").exists()
+        demo_business_flow(demo_data)
+        connection = sqlite3.connect(demo_data / "storyloom.db")
+        try:
+            assert connection.execute("SELECT COUNT(*) FROM prompt_runs").fetchone()[0] >= 1
+            assert connection.execute("SELECT COUNT(*) FROM images").fetchone()[0] >= 1
+        finally:
+            connection.close()
+        print(f"PASS: packaged native executable {__version__}")
+        print("PASS: native StoryLoom window opened and WM_CLOSE exited with code 0")
+        print("PASS: no web server, WebView, browser frontend, or bundled user data")
+        print("PASS: isolated SQLite, streaming writing, prompts, image, export, backup/restore")
+
+
+if __name__ == "__main__":
+    main()

@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- Native Windows desktop application with a portable `StoryLoom.exe` distribution, original icon, version metadata, and third-party license notices.
+- Isolated desktop data and demo workspaces under the Windows per-user application-data directory.
+- Pure native Tk window with no browser, WebView, HTTP server, or listening port; background workers stop on exit.
+- Native article/chapter editing, streaming writing and cancellation, prompt editing/export, style management, image preview/retry, provider settings, and backup/restore.
+- Isolated offline demo choice for desktop users and an optional `storyloom-desktop` source entry point.
+- Reproducible Windows packaging and packaged executable smoke-test scripts, desktop documentation, and lifecycle regression tests.
+
+### Changed
+
+- Setup writes configuration through a validated temporary file before atomically replacing the destination.
+- API and frontend version metadata use the shared package version.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added
@@ -26,5 +42,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Escaped Markdown raw HTML, safe image paths, restricted archive members, and upload/expansion limits.
 - No telemetry, account system, hosted front-end resources, or automatic update requests.
 
-[Unreleased]: https://github.com/Lan-xi-2027/storyloom/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Lan-xi-2027/storyloom/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Lan-xi-2027/storyloom/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Lan-xi-2027/storyloom/releases/tag/v0.1.0

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#273a31"/><stop offset="1" stop-color="#14231e"/>
+    </linearGradient>
+    <linearGradient id="thread" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f0c58d"/><stop offset="1" stop-color="#d88c68"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="58" fill="url(#paper)"/>
+  <rect x="12" y="12" width="232" height="232" rx="50" fill="none" stroke="#b9cbb8" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M65 49h78l48 48v110H65z" fill="#f2eee2"/>
+  <path d="M143 49v48h48" fill="#c9d8c9"/>
+  <path d="M143 49v48h48M65 49h78l48 48v110H65z" fill="none" stroke="#0e1915" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M91 126h66M91 150h51M91 174h39" stroke="#829585" stroke-width="8" stroke-linecap="round"/>
+  <path d="M54 186c43-46 61-25 80-8s40 12 68-24" fill="none" stroke="url(#thread)" stroke-width="12" stroke-linecap="round"/>
+  <path d="m187 145 22 12-17 18z" fill="#e4a578"/>
+  <circle cx="53" cy="186" r="8" fill="#f0c58d"/>
+</svg>

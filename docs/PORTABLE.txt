@@ -1,0 +1,24 @@
+StoryLoom 0.2.0 - Windows native portable application
+====================================================
+
+Run StoryLoom.exe. Python, Node, and WebView2 are not required.
+Keep the entire StoryLoom folder together. The native article library opens directly.
+Choose Settings -> Use offline demo to explore without an API key.
+Closing the native window stops background workers and exits the application.
+
+This is a native Tk desktop application. It does not open a browser, embed WebView,
+start an HTTP server, or listen on a network port.
+
+Configuration, articles, generated images, and local preferences:
+%LOCALAPPDATA%\StoryLoom
+
+The optional offline demo uses the separate demo-data subdirectory.
+It does not overwrite the normal data directory. No API key, personal article,
+user database, or private configuration is included in this package.
+
+Only explicitly configured model or image providers receive submitted content.
+There is no telemetry or automatic update check.
+
+Unsigned local builds can trigger Windows SmartScreen. Only run builds from a source
+that you trust, or build from the open-source code yourself. See docs/DESKTOP.md.
+MIT License: see LICENSE.txt. Bundled dependency notices: THIRD_PARTY_NOTICES.

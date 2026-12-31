@@ -107,6 +107,7 @@
   "settings.restoreBackup": "恢复备份 ZIP",
   "settings.restoreWarning": "恢复通过校验后会替换当前数据库，并先创建恢复点。",
   "settings.restoreSuccess": "恢复完成，原数据库已保留。",
+  "setup.tryDemo": "无需 API Key，先体验离线演示",
   "setup.title": "欢迎使用 StoryLoom",
   "setup.subtitle": "搭建私密的本地写作工作台，无需账号，也没有遥测。",
   "setup.stepLanguage": "选择界面语言",

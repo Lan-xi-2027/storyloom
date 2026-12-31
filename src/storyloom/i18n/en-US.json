@@ -107,6 +107,7 @@
   "settings.restoreBackup": "Restore backup ZIP",
   "settings.restoreWarning": "Restoring replaces the current database after validation. A restore point is created first.",
   "settings.restoreSuccess": "Restore completed. The previous database was preserved.",
+  "setup.tryDemo": "Try the offline demo without an API key",
   "setup.title": "Welcome to StoryLoom",
   "setup.subtitle": "Set up a private, local writing workbench. No account or telemetry is required.",
   "setup.stepLanguage": "Choose your language",

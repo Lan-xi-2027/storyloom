@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "storyloom"
-version = "0.1.0"
+version = "0.2.0"
 description = "A local-first writing workbench with an article library, AI writing, and an image-prompt workshop."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -36,6 +36,14 @@ dependencies = [
 
 [project.optional-dependencies]
 docx = ["python-docx>=1.1,<2"]
+desktop = [
+  "Pillow>=11,<13; sys_platform == 'win32'",
+]
+windows-build = [
+  "pyinstaller>=6.10,<7; sys_platform == 'win32'",
+  "Pillow>=11,<13; sys_platform == 'win32'",
+  "storyloom[desktop]",
+]
 dev = [
   "build>=1.2,<2",
   "pytest>=8.0,<9",
@@ -44,12 +52,13 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/YOUR_NAME/storyloom"
-Repository = "https://github.com/YOUR_NAME/storyloom"
-Issues = "https://github.com/YOUR_NAME/storyloom/issues"
+Homepage = "https://github.com/Lan-xi-2027/storyloom"
+Repository = "https://github.com/Lan-xi-2027/storyloom"
+Issues = "https://github.com/Lan-xi-2027/storyloom/issues"
 
 [project.scripts]
 storyloom = "storyloom.cli:main"
+storyloom-desktop = "storyloom.native.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/storyloom"]
@@ -57,6 +66,8 @@ packages = ["src/storyloom"]
 [tool.hatch.build.targets.sdist]
 include = [
   "/src",
+  "/assets",
+  "/docs",
   "/presets",
   "/examples",
   "/scripts",
@@ -96,3 +107,6 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 "src/storyloom/providers/image/demo.py" = ["E501"]
 "src/storyloom/routes/articles.py" = ["B008"]
 "src/storyloom/services/writing.py" = ["E501"]
+"src/storyloom/native/i18n.py" = ["E501", "RUF001"]
+"src/storyloom/native/images.py" = ["RUF001"]
+"src/storyloom/native/prompts.py" = ["RUF001"]

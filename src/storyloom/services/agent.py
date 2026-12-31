@@ -74,7 +74,9 @@ each write report exactly what changed (action plus ids, names, and titles). The
 its pages automatically; never tell the user to refresh.
 - Illustrations: choose a style with list_style_templates, call draft_image_prompts on the \
 relevant passage, review the items, then call generate_images and report image IDs and where to \
-find them. If no image backend is configured, say so and still deliver the prompts.
+find them. The live image backend status is appended at the end of this prompt; trust it over \
+older generate_images errors in the conversation history. Only say the image backend is \
+unavailable when that status says disabled, and still deliver the prompts.
 - Use web_search only when outside facts, names, or references are needed.
 - Reply in the user's language, concise and useful; use Markdown when it helps. If a tool fails, \
 explain the error briefly and continue when possible."""
@@ -1215,7 +1217,26 @@ class AgentService:
             article = ArticleService(self.db).get(int(article_id))
             if article:
                 prompt += _article_context(article)
+        prompt += (
+            "\n\nCurrent image backend status (live, overrides older tool errors in the "
+            f"history): {self._image_backend_status()}."
+        )
         return prompt
+
+    def _image_backend_status(self) -> str:
+        """Describe the image backend right now, probing local services when unset."""
+        if self.config.image.provider == "none":
+            adopt_local_image_backend(self.config)
+        provider = self.config.image.provider
+        if provider == "none":
+            return (
+                "disabled - no local ComfyUI (127.0.0.1:8188) or A1111 (127.0.0.1:7860) "
+                "detected and no backend is chosen in Settings"
+            )
+        base_url = self.config.image.base_url
+        if base_url:
+            return f"available - {provider} at {base_url}"
+        return f"available - {provider}"
 
     def _start_tool_turn(
         self,

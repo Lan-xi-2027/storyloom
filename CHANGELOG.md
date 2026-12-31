@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-31
+
+### Fixed
+
+- **Prompt generation no longer breaks on Chinese quotation marks.** The JSON repair step used to rewrite curly quotes (“ ” ‘ ’) into straight ASCII quotes before parsing, so a valid model reply whose strings contained Chinese dialogue quotes (for example `蓝晞：“假投降。蓝晓。”`) was corrupted and rejected with `Expecting ',' delimiter`. The parser now reads the reply as written first and only falls back to the smart-quote swap for replies that use curly quotes as JSON delimiters; truncated-response salvage keeps curly quotes intact too.
+- **The creative agent no longer repeats a stale "image backend disabled" error.** Its system prompt now carries the live image backend status (configured provider, or a local ComfyUI/A1111 probe when the provider is `none`), so an old `Image generation is disabled` failure in the conversation history is not repeated once a backend is available.
+- **Accurate retry hint.** A reply that finished normally (`finish_reason=stop`) with invalid JSON is now reported as malformed JSON instead of "the provider stopped the response early".
+
 ## [0.7.1] - 2026-12-31
 
 ### Added

@@ -52,7 +52,7 @@ def _salvage_incomplete(text: str) -> dict[str, Any] | None:
 
     Returns None when no prefix of the response forms a JSON object.
     """
-    stripped = _FENCE.sub("", text.strip()).strip().translate(_SMART_QUOTES)
+    stripped = _FENCE.sub("", text.strip()).strip()
     start = stripped.find("{")
     if start < 0:
         return None
@@ -99,25 +99,36 @@ def _salvage_incomplete(text: str) -> dict[str, Any] | None:
     return captured
 
 
-def repair_json(text: str) -> dict[str, Any]:
-    raw = "" if text is None else str(text)
-    try:
-        candidate = extract_json(raw).translate(_SMART_QUOTES)
-    except ValueError:
-        salvaged = _salvage_incomplete(raw)
-        if salvaged is None:
-            raise
-        return salvaged
-    try:
-        result = json.loads(candidate)
-    except json.JSONDecodeError:
-        candidate = _TRAILING_COMMA.sub(r"\1", candidate)
-        try:
-            result = json.loads(candidate)
-        except json.JSONDecodeError as exc:
-            raise ValueError(
-                f"The model returned invalid JSON: {exc.msg} at line {exc.lineno}."
-            ) from exc
+def _parse_object(candidate: str) -> dict[str, Any]:
+    fixed = _TRAILING_COMMA.sub(r"\1", candidate)
+    result = json.loads(fixed)
     if not isinstance(result, dict):
         raise ValueError("The model response must be a JSON object.")
     return result
+
+
+def repair_json(text: str) -> dict[str, Any]:
+    raw = "" if text is None else str(text)
+    try:
+        candidate = extract_json(raw)
+    except ValueError:
+        salvaged = None
+        for variant in (raw, raw.translate(_SMART_QUOTES)):
+            salvaged = _salvage_incomplete(variant)
+            if salvaged is not None:
+                return salvaged
+        raise
+    # Parse the model's text exactly as written first: valid JSON may contain
+    # curly Chinese quotes inside string values, and rewriting them into ASCII
+    # double quotes would corrupt those strings.  The smart-quote swap is only
+    # a fallback for replies that use curly quotes as structural delimiters.
+    errors: list[json.JSONDecodeError] = []
+    for variant in (candidate, candidate.translate(_SMART_QUOTES)):
+        try:
+            return _parse_object(variant)
+        except json.JSONDecodeError as exc:
+            errors.append(exc)
+    first = errors[0]
+    raise ValueError(
+        f"The model returned invalid JSON: {first.msg} at line {first.lineno}."
+    ) from first

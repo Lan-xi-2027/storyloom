@@ -4,7 +4,7 @@
 
 [English](README.md) · MIT 许可证 · Python 3.10+ · FastAPI + SQLite + 原生 HTML/CSS/JS
 
-> v0.7.1 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
+> v0.7.2 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
 
 <!-- 发布前可替换为不含个人文章、路径或密钥的截图/GIF。 -->
 ![截图占位](docs/screenshot-placeholder.svg)
@@ -32,7 +32,7 @@
 
 ### Windows 桌面软件（无需 Python）
 
-1. 下载并解压 [`StoryLoom-0.7.1-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.7.1/StoryLoom-0.7.1-windows-x64-portable.zip)。
+1. 下载并解压 [`StoryLoom-0.7.2-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.7.2/StoryLoom-0.7.2-windows-x64-portable.zip)。
 2. 双击 `StoryLoom.exe`，整个 `StoryLoom` 文件夹需要一起保留。
 3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或选择服务预设、拉取模型列表、填写并保存一次 API Key。
 

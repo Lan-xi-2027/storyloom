@@ -634,9 +634,21 @@ def test_system_prompt_injects_linked_article_preview(tmp_path):
     assert "雨" * 1200 not in prompt
 
     no_article = service._system_prompt({"article_id": None})
-    assert no_article == SYSTEM_PROMPT
+    assert no_article.startswith(SYSTEM_PROMPT)
     assert "Linked article" not in no_article
     assert "Preview" not in no_article
+
+
+def test_system_prompt_reports_live_image_backend_status(tmp_path):
+    config, db = database(tmp_path)
+    service = AgentService(db, config)
+    available = service._system_prompt({"article_id": None})
+    assert "Current image backend status" in available
+    assert "available - demo" in available
+
+    config.image = config.image.model_copy(update={"provider": "none", "auto_detect": False})
+    disabled = service._system_prompt({"article_id": None})
+    assert "disabled - no local ComfyUI" in disabled
 
 
 def test_linked_article_without_body_previews_first_chapter(tmp_path):

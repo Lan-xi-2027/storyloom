@@ -31,10 +31,25 @@ def test_prompt_assembly_deduplicates_and_preserves_weights():
         ('{"scenes": []}', {"scenes": []}),
         ('```json\n{"scenes": [],}\n```', {"scenes": []}),
         ('Result:\n{"scenes": [], "x": "}"}', {"scenes": [], "x": "}"}),
+        (
+            '{"scenes": [], "quote": "蓝晞\uff1a“假投降。蓝晓。”"}',
+            {"scenes": [], "quote": "蓝晞\uff1a“假投降。蓝晓。”"},
+        ),
+        ("{“scenes”: []}", {"scenes": []}),
     ],
 )
 def test_json_repair(raw, expected):
     assert repair_json(raw) == expected
+
+
+def test_json_repair_keeps_chinese_quotes_inside_strings_when_salvaging():
+    raw = (
+        '{"characters": [{"name": "Alice", "catchphrases": "“走了。”"}, '
+        '{"name": "Bob", "role": "Pilot"}, {"name": "Car'
+    )
+    repaired = repair_json(raw)
+    assert [item["name"] for item in repaired["characters"]] == ["Alice", "Bob"]
+    assert repaired["characters"][0]["catchphrases"] == "“走了。”"
 
 
 def test_builtin_styles_are_generic_and_valid():

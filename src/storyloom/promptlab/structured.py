@@ -100,6 +100,12 @@ def _budget_hint(finish_reason: str | None) -> tuple[str, str]:
             "means reasoning/thinking content used up the budget",
             "输出额度被耗尽（finish_reason=length），通常是思考内容占满了 token 预算",  # noqa: RUF001
         )
+    if finish_reason == "stop":
+        return (
+            "the model finished its reply normally (finish_reason=stop) but the text was not "
+            "valid JSON",
+            "模型回复正常结束（finish_reason=stop），但返回的内容不是合法 JSON",  # noqa: RUF001
+        )
     if finish_reason:
         return (
             f"the provider stopped the response early (finish_reason={finish_reason})",

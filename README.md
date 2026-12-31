@@ -26,7 +26,7 @@
 
 ### Windows desktop app (no Python required)
 
-Download and extract `StoryLoom-0.2.0-windows-x64-portable.zip`, then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or configure your own provider. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-0.2.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.2.0/StoryLoom-0.2.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or configure your own provider. Closing the native window stops background workers and exits.
 
 This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 

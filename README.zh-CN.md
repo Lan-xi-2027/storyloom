@@ -26,7 +26,7 @@
 
 ### Windows 桌面软件（无需 Python）
 
-1. 下载并解压 `StoryLoom-0.2.0-windows-x64-portable.zip`。
+1. 下载并解压 [`StoryLoom-0.2.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.2.0/StoryLoom-0.2.0-windows-x64-portable.zip)。
 2. 双击 `StoryLoom.exe`，整个 `StoryLoom` 文件夹需要一起保留。
 3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或配置自己的模型服务。
 

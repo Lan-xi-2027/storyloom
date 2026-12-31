@@ -24,13 +24,21 @@ export async function charactersPage() {
   app.innerHTML = `
     <div class="page-heading"><div><h1>${t('characters.title')}</h1><p>${t('characters.subtitle')}</p></div></div>
     <div class="card characters-toolbar">
-      <label><span>${t('characters.extractFrom')}</span>
-        <select id="characters-article">
-          ${articles.map(article => `<option value="${article.id}">${escapeHtml(article.title)}</option>`).join('')}
-        </select>
-      </label>
-      <button id="characters-extract" class="primary">${t('characters.extract')}</button>
-      <button id="characters-new">${t('characters.new')}</button>
+      <div class="article-picker">
+        <div class="article-picker-head">
+          <span>${t('characters.articlePicker')}</span>
+          <label class="inline-check"><input type="checkbox" id="characters-all"> ${t('characters.allArticles')}</label>
+        </div>
+        <div id="characters-articles" class="article-checks">
+          ${articles.length ? articles.map(article => `
+            <label class="article-check"><input type="checkbox" class="character-article" value="${article.id}"> <span>${escapeHtml(article.title)}</span></label>`).join('')
+            : `<p class="muted">${t('characters.noArticles')}</p>`}
+        </div>
+      </div>
+      <div class="characters-actions">
+        <button id="characters-extract" class="primary">${t('characters.extract')}</button>
+        <button id="characters-new">${t('characters.new')}</button>
+      </div>
       <p class="muted">${t('characters.extractHint')}</p>
     </div>
     <div class="characters-layout">
@@ -56,6 +64,18 @@ export async function charactersPage() {
   const search = document.querySelector('#characters-search');
   const deleteButton = document.querySelector('#character-delete');
   const extractButton = document.querySelector('#characters-extract');
+  const allCheckbox = document.querySelector('#characters-all');
+  const articlesBox = document.querySelector('#characters-articles');
+
+  function articleBoxes() {
+    return [...document.querySelectorAll('.character-article')];
+  }
+
+  function syncAllCheckbox() {
+    const boxes = articleBoxes();
+    allCheckbox.checked = boxes.length > 0 && boxes.every(box => box.checked);
+    allCheckbox.indeterminate = !allCheckbox.checked && boxes.some(box => box.checked);
+  }
 
   function renderList() {
     const query = search.value.trim().toLowerCase();
@@ -109,6 +129,13 @@ export async function charactersPage() {
   });
   search.addEventListener('input', renderList);
   document.querySelector('#characters-new').addEventListener('click', clearForm);
+  allCheckbox.addEventListener('change', () => {
+    for (const box of articleBoxes()) box.checked = allCheckbox.checked;
+    allCheckbox.indeterminate = false;
+  });
+  articlesBox.addEventListener('change', event => {
+    if (event.target.classList.contains('character-article')) syncAllCheckbox();
+  });
 
   document.querySelector('#character-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -150,21 +177,29 @@ export async function charactersPage() {
   });
 
   extractButton.addEventListener('click', async () => {
-    const articleId = document.querySelector('#characters-article').value;
-    if (!articleId) {
-      notify(t('characters.noArticle'), true);
+    const articleIds = articleBoxes().filter(box => box.checked).map(box => Number(box.value));
+    if (!articleIds.length) {
+      notify(t('characters.noSelection'), true);
       return;
     }
     extractButton.disabled = true;
     try {
-      const result = await api('/api/characters/extract', {
+      const result = await api('/api/characters/extract-batch', {
         method: 'POST',
-        body: JSON.stringify({ article_id: Number(articleId) }),
+        body: JSON.stringify({ article_ids: articleIds }),
       });
-      notify(t('characters.extracted', { count: (result.items || []).length }));
       characters = (await api('/api/characters')).items || [];
       renderList();
       if (result.items?.length) loadCharacter(result.items[0]);
+      notify(t('characters.batchDone', {
+        articles: result.articles_total ?? articleIds.length,
+        count: (result.items || []).length,
+      }));
+      const failed = (result.articles || []).filter(entry => entry.error);
+      if (failed.length) {
+        const details = failed.slice(0, 5).map(entry => `${entry.title}: ${entry.error}`).join('；');
+        notify(t('characters.batchFailed', { count: failed.length, details }), true);
+      }
     } catch (error) {
       notify(error.message, true);
     } finally {

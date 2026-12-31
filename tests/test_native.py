@@ -170,11 +170,14 @@ def test_native_character_extraction_editing_and_writing_context(tmp_path, monke
         article = app.runtime.articles.list()[0]
         characters = app.pages["characters"]
         app.show_page("characters")
-        characters.article_choice.set(article["title"])
         items = app.runtime.extract_characters(
             app.runtime.articles.get(article["id"])["content"], article["id"]
         )
         assert [item["name"] for item in items] == ["Mara", "The Porter"]
+        batch = app.runtime.extract_characters_batch([article["id"]])
+        assert batch["articles_total"] == 1
+        assert batch["articles_failed"] == 0
+        assert {item["name"] for item in batch["items"]} == {"Mara", "The Porter"}
         characters.refresh_list(items[0]["id"])
         characters.tree.selection_set(str(items[0]["id"]))
         characters.select_character()

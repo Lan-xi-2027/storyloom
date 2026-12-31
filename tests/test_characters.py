@@ -292,6 +292,58 @@ def test_extract_characters_repairs_fenced_json_and_coerces_fields():
     assert empty == []
 
 
+def test_extract_characters_salvages_truncated_json():
+    response = (
+        '{"characters": [{"name": "Alice", "role": "Pilot"}, '
+        '{"name": "Bob", "role": "Mechanic"}, {"name": "Car'
+    )
+    characters = asyncio.run(extract_characters(StubProvider(response), "Alice and Bob."))
+    assert [item["name"] for item in characters] == ["Alice", "Bob"]
+    assert characters[1]["role"] == "Mechanic"
+
+
+def test_extract_articles_processes_each_and_isolates_failures(tmp_path):
+    database, service = make_service(tmp_path)
+    article_ids: list[int] = []
+    for title, content in [
+        ("One", "Mara waits."),
+        ("Two", "Mara returns."),
+        ("Empty", "   "),
+    ]:
+        article_ids.append(
+            database.execute(
+                "INSERT INTO articles(title, content, format, created_at, updated_at) "
+                "VALUES (?, ?, 'markdown', 'now', 'now')",
+                (title, content),
+            )
+        )
+    articles = [
+        {"id": article_ids[0], "title": "One", "content": "Mara waits."},
+        {
+            "id": article_ids[1],
+            "title": "Two",
+            "content": "Mara returns.",
+            "chapters": [{"content": "The Porter arrives."}],
+        },
+        {"id": article_ids[2], "title": "Empty", "content": "   "},
+    ]
+    progress: list[tuple[int, int, str]] = []
+    result = asyncio.run(
+        service.extract_articles(
+            DemoLLMProvider(),
+            articles,
+            lambda done, total, outcome: progress.append((done, total, outcome["title"])),
+        )
+    )
+    assert result["articles_total"] == 3
+    assert result["articles_failed"] == 1
+    assert [item["name"] for item in result["items"]] == ["Mara", "The Porter"]
+    assert [entry["title"] for entry in result["articles"]] == ["One", "Two", "Empty"]
+    assert result["articles"][2]["error"]
+    assert progress == [(1, 3, "One"), (2, 3, "Two"), (3, 3, "Empty")]
+    assert service.count() == 2
+
+
 def test_demo_provider_branches_remain_separate():
     provider = DemoLLMProvider()
     writing = asyncio.run(

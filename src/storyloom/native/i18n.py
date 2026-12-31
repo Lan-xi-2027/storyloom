@@ -99,8 +99,38 @@ TEXT = {
     ),
     "characters.new": ("New character", "新建角色"),
     "characters.list": ("Characters", "角色列表"),
-    "characters.extract": ("Extract from article", "从文章提取角色"),
+    "characters.extract": ("Generate profiles", "批量生成角色档案"),
     "characters.fromArticle": ("Source article", "提取来源"),
+    "characters.chooseArticles": (
+        "Choose articles to extract profiles from (multiple allowed)",
+        "选择要提取角色档案的文章（可多选）",
+    ),
+    "characters.selectAll": ("Select all", "全选"),
+    "characters.clearSelection": ("Clear", "清空"),
+    "characters.pickArticles": (
+        "Select at least one article.",
+        "请至少选择一篇文章。",
+    ),
+    "characters.batchProgress": (
+        "Extracting {done}/{total}: {title}",
+        "正在提取 {done}/{total}：{title}",
+    ),
+    "characters.batchDone": (
+        "Processed {articles} article(s); saved {count} character profile(s).",
+        "已处理 {articles} 篇文章，生成或更新 {count} 个角色档案。",
+    ),
+    "characters.batchPartial": (
+        "Processed {articles} article(s); {failed} failed; saved {count} profile(s):\n{details}",
+        "已处理 {articles} 篇文章，{failed} 篇失败，生成或更新 {count} 个角色档案：\n{details}",
+    ),
+    "characters.batchMoreFailures": (
+        "…and {count} more failure(s).",
+        "……另有 {count} 篇失败未列出。",
+    ),
+    "characters.batchMissing": (
+        "Article(s) not found: {ids}",
+        "找不到文章：{ids}",
+    ),
     "characters.hint": (
         "Extraction uses your configured LLM API. Manual edits stay local.",
         "提取需要已接入的模型 API；手动编辑只保存在本地。",

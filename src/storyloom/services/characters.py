@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from storyloom.db import Database, utcnow
@@ -133,8 +133,9 @@ def characters_messages(text: str) -> list[dict[str, str]]:
     if not stripped:
         raise ValueError("No article text was provided for character extraction.")
     instruction = (
-        "Read the story text below and identify every named character. "
-        "Do not summarize the plot. Return ONLY one JSON object with the key "
+        "Read the story text below and identify the main named characters, most important "
+        "first, at most 20. Do not summarize the plot. Keep every field short and concrete, "
+        "at most two sentences. Return ONLY one JSON object with the key "
         '"characters": an array of objects. Each object has the string fields '
         '"name", "aliases", "role", "summary", "appearance", "personality", '
         '"background", "relationships", "voice", and "notes". '
@@ -152,6 +153,17 @@ def characters_messages(text: str) -> list[dict[str, str]]:
         },
         {"role": "user", "content": f"{instruction}\n\nStory text:\n{stripped}"},
     ]
+
+
+def article_text(article: Mapping[str, Any]) -> str:
+    """Return the article body plus every chapter body as one extractable text."""
+    parts = [str(article.get("content") or "")]
+    chapters = article.get("chapters") or []
+    if isinstance(chapters, (list, tuple)):
+        for chapter in chapters:
+            if isinstance(chapter, Mapping):
+                parts.append(str(chapter.get("content") or ""))
+    return "\n\n".join(part for part in parts if part.strip()).strip()
 
 
 async def extract_characters(provider: Any, text: str) -> list[dict[str, str]]:
@@ -379,3 +391,45 @@ class CharacterService:
                 if record:
                     saved.append(record)
         return saved
+
+    async def extract_articles(
+        self,
+        provider: Any,
+        articles: list[dict[str, Any]],
+        progress: Callable[[int, int, dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        """Extract and merge profiles from several articles, isolating each failure."""
+        outcomes: list[dict[str, Any]] = []
+        saved_by_id: dict[int, dict[str, Any]] = {}
+        total = len(articles)
+        for position, article in enumerate(articles, 1):
+            article_id = int(article["id"])
+            outcome: dict[str, Any] = {
+                "article_id": article_id,
+                "title": str(article.get("title") or ""),
+                "names": [],
+                "error": "",
+            }
+            text = article_text(article)
+            if not text:
+                outcome["error"] = "This article has no text to analyze."
+            else:
+                try:
+                    items = await extract_characters(provider, text)
+                    saved = self.import_extracted(items, article_id)
+                except Exception as exc:
+                    outcome["error"] = str(exc) or exc.__class__.__name__
+                else:
+                    outcome["names"] = [item["name"] for item in saved]
+                    for item in saved:
+                        saved_by_id[int(item["id"])] = item
+            outcomes.append(outcome)
+            if progress is not None:
+                progress(position, total, outcome)
+        failed = sum(1 for outcome in outcomes if outcome["error"])
+        return {
+            "items": list(saved_by_id.values()),
+            "articles": outcomes,
+            "articles_total": total,
+            "articles_failed": failed,
+        }

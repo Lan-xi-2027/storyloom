@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-31
+
+### Added
+
+- Batch character-profile generation in the desktop and web character pages: pick any number of saved articles, or select all, and extract profiles from each one in a single run. Results merge into existing profiles by name; a failed article is reported without aborting the rest.
+- `POST /api/characters/extract-batch` accepts `article_ids` (omit it for every article) and returns merged profiles with per-article outcomes.
+
+### Fixed
+
+- Character extraction from long articles no longer fails with "The JSON object is incomplete." when the model response is cut off; complete character entries are salvaged from truncated JSON instead of discarding the whole response.
+- The extraction prompt now asks for the main characters with concise fields, lowering the chance of reaching the output limit on long articles.
+
 ## [0.4.1] - 2026-12-31
 
 ### Fixed

@@ -75,3 +75,30 @@ def test_writing_route_combines_selected_and_mentioned_characters(tmp_path, monk
         )
         assert response.status_code == 200
     assert sorted(item["name"] for item in captured["characters"]) == ["Blue", "Mara"]
+
+
+def test_character_api_batch_extract_selected_and_all(tmp_path):
+    with TestClient(create_app(demo_config(tmp_path / "runtime"))) as client:
+        articles = client.get("/api/articles").json()["items"]
+        assert articles
+        selected = client.post(
+            "/api/characters/extract-batch", json={"article_ids": [articles[0]["id"]]}
+        )
+        assert selected.status_code == 200, selected.text
+        body = selected.json()
+        assert body["articles_total"] == 1
+        assert body["articles_failed"] == 0
+        assert [item["name"] for item in body["items"]] == ["Mara", "The Porter"]
+
+        everything = client.post("/api/characters/extract-batch", json={})
+        assert everything.status_code == 200, everything.text
+        assert everything.json()["articles_total"] == len(articles)
+
+        assert (
+            client.post("/api/characters/extract-batch", json={"article_ids": []}).status_code
+            == 422
+        )
+        missing = client.post("/api/characters/extract-batch", json={"article_ids": [999999]})
+        assert missing.status_code == 200
+        assert missing.json()["articles_total"] == 0
+        assert missing.json()["missing"] == [999999]

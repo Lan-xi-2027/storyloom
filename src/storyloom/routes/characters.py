@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from storyloom.providers.llm.registry import create_llm
 from storyloom.services.articles import ArticleService
-from storyloom.services.characters import CharacterService, extract_characters
+from storyloom.services.characters import CharacterService, article_text, extract_characters
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
@@ -53,6 +53,12 @@ class ExtractInput(BaseModel):
     text: str | None = Field(default=None, max_length=500_000)
 
 
+class ExtractBatchInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    article_ids: list[int] | None = None
+
+
 def service(request: Request) -> CharacterService:
     return CharacterService(request.app.state.database)
 
@@ -77,9 +83,7 @@ async def extract(payload: ExtractInput, request: Request) -> dict:
         article = ArticleService(request.app.state.database).get(payload.article_id)
         if not article:
             raise HTTPException(status_code=404, detail="Article not found.")
-        parts = [article.get("content") or ""]
-        parts.extend(chapter.get("content") or "" for chapter in article.get("chapters", []))
-        content = "\n\n".join(part for part in parts if part.strip())
+        content = article_text(article)
     if not content:
         raise HTTPException(
             status_code=422, detail="Provide an article id or some text to analyze."
@@ -91,6 +95,32 @@ async def extract(payload: ExtractInput, request: Request) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     saved = service(request).import_extracted(items, payload.article_id)
     return {"items": saved}
+
+
+@router.post("/extract-batch")
+async def extract_batch(payload: ExtractBatchInput, request: Request) -> dict:
+    articles_service = ArticleService(request.app.state.database)
+    if payload.article_ids is None:
+        article_ids = [int(item["id"]) for item in articles_service.list()]
+    else:
+        article_ids = list(dict.fromkeys(payload.article_ids))
+        if not article_ids:
+            raise HTTPException(status_code=422, detail="Select at least one article.")
+    if not article_ids:
+        raise HTTPException(status_code=422, detail="No articles are available.")
+    articles: list[dict] = []
+    missing: list[int] = []
+    for article_id in article_ids:
+        article = articles_service.get(article_id)
+        if article is None:
+            missing.append(article_id)
+        else:
+            articles.append(article)
+    provider = create_llm(request.app.state.config.llm)
+    result = await service(request).extract_articles(provider, articles)
+    if missing:
+        result["missing"] = missing
+    return result
 
 
 @router.get("/{character_id}")

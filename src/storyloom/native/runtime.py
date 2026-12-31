@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +82,29 @@ class NativeRuntime:
         provider = create_llm(self.config.llm)
         items = self.run_async(extract_profiles(provider, text))
         return self.characters.import_extracted(items, article_id)
+
+    def extract_characters_batch(
+        self,
+        article_ids: list[int] | None = None,
+        progress: Callable[[int, int, dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        provider = create_llm(self.config.llm)
+        if article_ids is None:
+            ids = [int(article["id"]) for article in self.articles.list()]
+        else:
+            ids = list(dict.fromkeys(int(value) for value in article_ids))
+        articles: list[dict[str, Any]] = []
+        missing: list[int] = []
+        for article_id in ids:
+            article = self.articles.get(article_id)
+            if article is None:
+                missing.append(article_id)
+            else:
+                articles.append(article)
+        result = self.run_async(self.characters.extract_articles(provider, articles, progress))
+        if missing:
+            result["missing"] = missing
+        return result
 
     def fetch_models(self, config: LLMConfig | None = None) -> list[str]:
         return self.run_async(fetch_provider_models(config or self.config.llm))

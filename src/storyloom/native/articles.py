@@ -9,7 +9,7 @@ from typing import Any
 
 from storyloom.services.articles import decode_text, import_title
 
-from .widgets import Page, get_text, labeled_text, set_text
+from .widgets import COLORS, FONT_FAMILY, Card, Page, get_text, labeled_text, set_text
 
 
 class ArticlesPage(Page):
@@ -17,51 +17,67 @@ class ArticlesPage(Page):
         self.current: dict[str, Any] | None = None
         self.chapter_id: int | None = None
         self.heading(self.t("nav.library"), self.t("library.subtitle"))
-        toolbar = ttk.Frame(self)
-        toolbar.pack(fill="x", pady=(0, 12))
-        ttk.Button(toolbar, text=self.t("library.new"), command=self.new_article).pack(side="left")
-        ttk.Button(toolbar, text=self.t("common.import"), command=self.import_article).pack(
-            side="left", padx=6
-        )
-        ttk.Button(
-            toolbar, text=self.t("common.save"), style="Accent.TButton", command=self.save
-        ).pack(side="left")
-        ttk.Button(toolbar, text=self.t("common.delete"), command=self.delete).pack(
-            side="left", padx=6
-        )
-        self.search = ttk.Entry(toolbar, width=24)
-        self.search.pack(side="right")
-        self.search.bind("<Return>", lambda _event: self.refresh_list())
-        ttk.Button(toolbar, text=self.t("common.search"), command=self.refresh_list).pack(
-            side="right", padx=(0, 6)
-        )
         panes = ttk.Panedwindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
-        left = ttk.Frame(panes, width=250)
-        right = ttk.Frame(panes, padding=(16, 0, 0, 0))
-        panes.add(left, weight=0)
-        panes.add(right, weight=1)
-        ttk.Label(left, text=self.t("library.articles"), style="FieldLabel.TLabel").pack(anchor="w")
-        self.tree = ttk.Treeview(left, show="tree", selectmode="browse")
-        self.tree.pack(fill="both", expand=True, pady=(6, 10))
-        self.tree.bind("<<TreeviewSelect>>", self.select_item)
-        ttk.Button(left, text=self.t("library.chapter"), command=self.add_chapter).pack(fill="x")
-        actions = ttk.Frame(right)
-        actions.pack(fill="x", pady=(0, 8))
-        ttk.Button(actions, text=self.t("library.useWriting"), command=self.to_writing).pack(
-            side="left"
+        left_card = Card(panes, padding=14, width=310)
+        left_card.pack_propagate(False)
+        right_card = Card(panes, padding=20)
+        panes.add(left_card, weight=0)
+        panes.add(right_card, weight=1)
+        left = left_card.body
+        right = right_card.body
+
+        ttk.Label(left, text=self.t("library.articles"), style="CardTitle.TLabel").pack(anchor="w")
+        search_row = tk.Frame(left, background=COLORS["surface"])
+        search_row.pack(fill="x", pady=(10, 12))
+        self.search = ttk.Entry(search_row, width=16)
+        self.search.pack(side="left", fill="x", expand=True)
+        self.search.bind("<Return>", lambda _event: self.refresh_list())
+        ttk.Button(search_row, text=self.t("common.search"), command=self.refresh_list).pack(
+            side="left", padx=(6, 0)
         )
-        ttk.Button(actions, text=self.t("library.usePrompts"), command=self.to_prompts).pack(
+        tree_frame = tk.Frame(left, background=COLORS["surface"])
+        tree_frame.pack(fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical")
+        self.tree = ttk.Treeview(
+            tree_frame, show="tree", selectmode="browse", yscrollcommand=scrollbar.set
+        )
+        scrollbar.configure(command=self.tree.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.tree.pack(side="left", fill="both", expand=True)
+        self.tree.bind("<<TreeviewSelect>>", self.select_item)
+        actions = tk.Frame(left, background=COLORS["surface"])
+        actions.pack(fill="x", pady=(12, 0))
+        ttk.Button(
+            actions, text=self.t("library.new"), style="Accent.TButton", command=self.new_article
+        ).pack(side="left")
+        ttk.Button(actions, text=self.t("common.import"), command=self.import_article).pack(
             side="left", padx=6
         )
-        title_frame = ttk.Frame(right)
-        title_frame.pack(fill="x", pady=(0, 8))
-        ttk.Label(title_frame, text=self.t("common.title"), style="FieldLabel.TLabel").pack(
-            anchor="w", pady=(0, 4)
+
+        top_actions = tk.Frame(right, background=COLORS["surface"])
+        top_actions.pack(fill="x", pady=(0, 14))
+        ttk.Button(
+            top_actions, text=self.t("common.save"), style="Accent.TButton", command=self.save
+        ).pack(side="left")
+        ttk.Button(top_actions, text=self.t("library.chapter"), command=self.add_chapter).pack(
+            side="left", padx=(6, 0)
         )
-        self.title = ttk.Entry(title_frame, font=("Microsoft YaHei UI", 12))
-        self.title.pack(fill="x")
-        _frame, self.content = labeled_text(right, self.t("common.content"), height=24)
+        ttk.Button(top_actions, text=self.t("library.useWriting"), command=self.to_writing).pack(
+            side="left", padx=6
+        )
+        ttk.Button(top_actions, text=self.t("library.usePrompts"), command=self.to_prompts).pack(
+            side="left"
+        )
+        ttk.Button(
+            top_actions, text=self.t("common.delete"), style="Danger.TButton", command=self.delete
+        ).pack(side="right")
+        ttk.Label(right, text=self.t("common.title"), style="CardLabel.TLabel").pack(
+            anchor="w", pady=(0, 5)
+        )
+        self.title = ttk.Entry(right, font=(FONT_FAMILY, 13, "bold"))
+        self.title.pack(fill="x", pady=(0, 12))
+        _frame, self.content = labeled_text(right, self.t("common.content"), height=22)
         _frame.pack(fill="both", expand=True)
         self.refresh_list()
 
@@ -141,6 +157,7 @@ class ArticlesPage(Page):
         if self.chapter_id:
             self.runtime.articles.update_chapter(self.chapter_id, title, get_text(self.content))
             article_id = self.current["id"] if self.current else None
+            self.chapter_id = None
         elif self.current:
             article_id = self.current["id"]
             self.runtime.articles.update(article_id, title, get_text(self.content))

@@ -13,6 +13,16 @@ from storyloom.config import LLMConfig
 from storyloom.providers.base import LLMProvider
 from storyloom.providers.errors import ProviderFailure, check_response, map_network_error
 
+_CHAT_SUFFIX = "/chat/completions"
+
+
+def models_endpoint_path(chat_path: str) -> str:
+    """Derive the model-list path from the configured chat completions path."""
+    path = "/" + chat_path.strip().strip("/")
+    if path.endswith(_CHAT_SUFFIX):
+        return path[: -len(_CHAT_SUFFIX)] + "/models"
+    return "/v1/models"
+
 
 class OpenAICompatibleProvider(LLMProvider):
     def __init__(self, config: LLMConfig):
@@ -34,6 +44,9 @@ class OpenAICompatibleProvider(LLMProvider):
             timeout=httpx.Timeout(self.config.timeout_seconds),
         )
 
+    def _models_path(self) -> str:
+        return models_endpoint_path(self.config.resolved_chat_path)
+
     def _payload(self, messages: list[dict[str, str]], stream: bool) -> dict[str, Any]:
         return {
             "model": self.config.model,
@@ -45,7 +58,7 @@ class OpenAICompatibleProvider(LLMProvider):
     async def health(self) -> dict[str, Any]:
         try:
             async with self._client() as client:
-                response = await client.get("/models")
+                response = await client.get(self._models_path())
                 if response.status_code == 404:
                     # Some minimal compatible servers only implement chat completions.
                     return {"ok": True, "provider": self.config.provider, "models_endpoint": False}
@@ -58,7 +71,7 @@ class OpenAICompatibleProvider(LLMProvider):
     async def list_models(self) -> list[str]:
         try:
             async with self._client() as client:
-                response = await client.get("/models")
+                response = await client.get(self._models_path())
                 check_response(response)
                 data = response.json().get("data", [])
                 return [

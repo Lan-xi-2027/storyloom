@@ -15,20 +15,22 @@ from storyloom.promptlab.styles import (
     save_style,
 )
 
-from .widgets import Page, get_text, labeled_text
+from .widgets import COLORS, Card, Page, get_text, labeled_text
 
 
 class StyleDialog(tk.Toplevel):
     def __init__(self, parent: tk.Misc, style: dict[str, Any] | None = None):
         super().__init__(parent)
         self.title("Style template / 风格模板")
-        self.geometry("720x760")
+        self.geometry("740x780")
         self.minsize(620, 650)
+        self.configure(background=COLORS["background"])
         self.result: StyleTemplate | None = None
         self.transient(parent)
         self.grab_set()
-        frame = ttk.Frame(self, padding=20)
-        frame.pack(fill="both", expand=True)
+        card = Card(self, padding=20)
+        card.pack(fill="both", expand=True, padx=16, pady=16)
+        frame = card.body
         self.values: dict[str, tk.Variable] = {}
         fields = [
             ("id", "ID (lowercase, numbers, hyphens)"),
@@ -37,14 +39,16 @@ class StyleDialog(tk.Toplevel):
             ("description", "Description"),
         ]
         for row, (key, label) in enumerate(fields):
-            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=5)
+            ttk.Label(frame, text=label, style="CardLabel.TLabel").grid(
+                row=row, column=0, sticky="w", pady=5
+            )
             variable = tk.StringVar(value=(style or {}).get(key, ""))
             self.values[key] = variable
             ttk.Entry(frame, textvariable=variable, width=64).grid(
                 row=row, column=1, sticky="ew", pady=5, padx=(12, 0)
             )
         self.editors: dict[str, tk.Text] = {}
-        editor_frame = ttk.Frame(frame)
+        editor_frame = tk.Frame(frame, background=COLORS["surface"])
         editor_frame.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=8)
         for key in ("style", "positive", "negative", "notes"):
             holder, editor = labeled_text(editor_frame, key, height=4)
@@ -53,7 +57,7 @@ class StyleDialog(tk.Toplevel):
             self.editors[key] = editor
         frame.rowconfigure(4, weight=1)
         frame.columnconfigure(1, weight=1)
-        actions = ttk.Frame(frame)
+        actions = tk.Frame(frame, background=COLORS["surface"])
         actions.grid(row=5, column=0, columnspan=2, sticky="e")
         ttk.Button(actions, text="Save / 保存", style="Accent.TButton", command=self.save).pack(
             side="right"
@@ -79,17 +83,24 @@ class StylesPage(Page):
         self.heading(
             "Style templates / 风格模板", "Reusable generic style presets / 可复用风格预设"
         )
-        actions = ttk.Frame(self)
+        actions = tk.Frame(self, background=COLORS["background"])
         actions.pack(fill="x", pady=(0, 12))
-        for label, command in (
-            ("New / 新建", self.new),
-            ("Edit / 编辑", self.edit),
-            ("Import / 导入", self.import_style),
-            ("Export / 导出", self.export),
-            ("Delete / 删除", self.delete),
+        for index, (label, command) in enumerate(
+            (
+                ("New / 新建", self.new),
+                ("Edit / 编辑", self.edit),
+                ("Import / 导入", self.import_style),
+                ("Export / 导出", self.export),
+                ("Delete / 删除", self.delete),
+            )
         ):
-            ttk.Button(actions, text=label, command=command).pack(side="left", padx=(0, 6))
-        self.tree = ttk.Treeview(self, columns=("name", "description"), show="headings")
+            style = "Accent.TButton" if index == 0 else "TButton"
+            ttk.Button(actions, text=label, style=style, command=command).pack(
+                side="left", padx=(0, 6)
+            )
+        card = Card(self, padding=14)
+        card.pack(fill="both", expand=True)
+        self.tree = ttk.Treeview(card.body, columns=("name", "description"), show="headings")
         self.tree.heading("name", text="Name / 名称")
         self.tree.heading("description", text="Description / 描述")
         self.tree.column("name", width=260)

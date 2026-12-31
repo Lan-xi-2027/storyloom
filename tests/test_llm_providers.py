@@ -7,7 +7,10 @@ import pytest
 from storyloom.config import LLMConfig
 from storyloom.providers.errors import ProviderFailure, map_http_status
 from storyloom.providers.llm.anthropic import AnthropicProvider
-from storyloom.providers.llm.openai_compat import OpenAICompatibleProvider
+from storyloom.providers.llm.openai_compat import (
+    OpenAICompatibleProvider,
+    models_endpoint_path,
+)
 from storyloom.providers.llm.registry import create_llm
 
 
@@ -43,7 +46,7 @@ def test_openai_health_models_headers_and_nonstream(monkeypatch):
 
     def handler(request):
         seen[request.url.path] = request
-        if request.url.path == "/models":
+        if request.url.path == "/v1/models":
             return httpx.Response(200, json={"data": [{"id": "model-a"}, {"id": "model-b"}]})
         payload = json.loads(request.content)
         assert payload["stream"] is False
@@ -75,6 +78,67 @@ def test_openai_sse_stream_and_json():
     provider = openai_provider(handler)
     assert collect(provider.chat([{"role": "user", "content": "hello"}])) == "Hello world"
     assert asyncio.run(provider.chat_json([], {"type": "object"})) == {"ok": True}
+
+
+@pytest.mark.parametrize(
+    ("chat_path", "expected"),
+    [
+        ("/v1/chat/completions", "/v1/models"),
+        ("/chat/completions", "/models"),
+        ("/api/paas/v4/chat/completions", "/api/paas/v4/models"),
+        ("/custom/chat", "/v1/models"),
+        ("", "/v1/models"),
+    ],
+)
+def test_models_endpoint_path_is_derived_from_chat_path(chat_path, expected):
+    assert models_endpoint_path(chat_path) == expected
+
+
+@pytest.mark.parametrize(
+    ("chat_path", "models_path"),
+    [
+        ("/v1/chat/completions", "/v1/models"),
+        ("/chat/completions", "/models"),
+        ("/custom/chat", "/v1/models"),
+    ],
+)
+def test_openai_health_and_models_follow_derived_path(chat_path, models_path):
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.path)
+        if request.url.path == models_path:
+            return httpx.Response(200, json={"data": [{"id": "derived-model"}]})
+        return httpx.Response(404, text="missing")
+
+    provider = openai_provider(handler, chat_path=chat_path)
+    assert asyncio.run(provider.list_models()) == ["derived-model"]
+    assert asyncio.run(provider.health())["ok"] is True
+    assert seen == [models_path, models_path]
+
+
+def test_openai_models_path_keeps_base_url_prefix():
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.path)
+        return httpx.Response(200, json={"data": [{"id": "prefixed-model"}]})
+
+    config = LLMConfig(
+        provider="openai_compatible",
+        base_url="https://openrouter.ai/api",
+        chat_path="/v1/chat/completions",
+        model="generic-model",
+    )
+    provider = OpenAICompatibleProvider(config)
+    headers = provider._headers()
+    provider._client = lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler),
+        base_url="https://openrouter.ai/api",
+        headers=headers,
+    )
+    assert asyncio.run(provider.list_models()) == ["prefixed-model"]
+    assert seen == ["/api/v1/models"]
 
 
 @pytest.mark.parametrize(

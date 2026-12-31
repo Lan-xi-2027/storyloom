@@ -7,7 +7,7 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 from typing import Any
 
-from .widgets import Page, get_text, labeled_text, set_text
+from .widgets import COLORS, Card, Page, get_text, labeled_text, set_text, text_widget
 
 SIZES = {"1024 × 1024": (1024, 1024), "832 × 1216": (832, 1216), "1216 × 832": (1216, 832)}
 
@@ -19,18 +19,26 @@ class PromptsPage(Page):
         self.item: dict[str, Any] | None = None
         self.styles: dict[str, dict[str, Any]] = {}
         self.heading(self.t("nav.prompts"), self.t("prompts.subtitle"))
-        source_frame, self.source = labeled_text(self, self.t("prompts.source"), height=6)
-        source_frame.pack(fill="x")
-        controls = ttk.Frame(self)
-        controls.pack(fill="x", pady=10)
-        ttk.Label(controls, text=self.t("prompts.style")).pack(side="left")
+
+        source_card = Card(self, padding=14)
+        source_card.pack(fill="x")
+        ttk.Label(source_card.body, text=self.t("prompts.source"), style="CardLabel.TLabel").pack(
+            anchor="w", pady=(0, 6)
+        )
+        self.source = text_widget(source_card.body, height=3)
+        self.source.pack(fill="x")
+
+        controls_card = Card(self, padding=12)
+        controls_card.pack(fill="x", pady=10)
+        controls = controls_card.body
+        ttk.Label(controls, text=self.t("prompts.style"), style="Card.TLabel").pack(side="left")
         self.style = ttk.Combobox(controls, state="readonly", width=24)
-        self.style.pack(side="left", padx=6)
-        ttk.Label(controls, text=self.t("prompts.count")).pack(side="left")
+        self.style.pack(side="left", padx=(6, 14))
+        ttk.Label(controls, text=self.t("prompts.count"), style="Card.TLabel").pack(side="left")
         self.count = ttk.Spinbox(controls, from_=1, to=12, width=4)
         self.count.set(3)
-        self.count.pack(side="left", padx=6)
-        ttk.Label(controls, text=self.t("prompts.size")).pack(side="left")
+        self.count.pack(side="left", padx=(6, 14))
+        ttk.Label(controls, text=self.t("prompts.size"), style="Card.TLabel").pack(side="left")
         self.size = ttk.Combobox(controls, state="readonly", values=list(SIZES), width=12)
         self.size.set(next(iter(SIZES)))
         self.size.pack(side="left", padx=6)
@@ -41,32 +49,38 @@ class PromptsPage(Page):
             command=self.generate,
         )
         self.generate_button.pack(side="right")
+
         body = ttk.Panedwindow(self, orient="horizontal")
         body.pack(fill="both", expand=True)
-        history = ttk.Frame(body, width=180)
-        editor = ttk.Frame(body, padding=(14, 0, 0, 0))
-        body.add(history, weight=0)
-        body.add(editor, weight=1)
-        top_history = ttk.Frame(history)
+        history_card = Card(body, padding=14, width=220)
+        history_card.pack_propagate(False)
+        editor_card = Card(body, padding=16)
+        body.add(history_card, weight=0)
+        body.add(editor_card, weight=1)
+        history = history_card.body
+        editor = editor_card.body
+        top_history = tk.Frame(history, background=COLORS["surface"])
         top_history.pack(fill="x")
-        ttk.Label(top_history, text=self.t("prompts.history"), style="FieldLabel.TLabel").pack(
+        ttk.Label(top_history, text=self.t("prompts.history"), style="CardTitle.TLabel").pack(
             side="left"
         )
-        ttk.Button(top_history, text="↻", width=3, command=self.refresh_history).pack(side="right")
-        self.history = ttk.Treeview(history, show="tree", selectmode="browse")
-        self.history.pack(fill="both", expand=True, pady=(6, 0))
+        ttk.Button(top_history, text="↻", style="Ghost.TButton", command=self.refresh_history).pack(
+            side="right"
+        )
+        self.history = ttk.Treeview(history, show="tree", selectmode="browse", height=18)
+        self.history.pack(fill="both", expand=True, pady=(8, 0))
         self.history.bind("<<TreeviewSelect>>", self.select_history)
-        scene_bar = ttk.Frame(editor)
-        scene_bar.pack(fill="x", pady=(0, 6))
-        ttk.Label(scene_bar, text=self.t("prompts.scene")).pack(side="left")
+
+        scene_bar = tk.Frame(editor, background=COLORS["surface"])
+        scene_bar.pack(fill="x", pady=(0, 8))
+        ttk.Label(scene_bar, text=self.t("prompts.scene"), style="Card.TLabel").pack(side="left")
         self.scene = ttk.Combobox(scene_bar, state="readonly", width=14)
-        self.scene.pack(side="left", padx=6)
+        self.scene.pack(side="left", padx=8)
         self.scene.bind("<<ComboboxSelected>>", self.select_scene)
         ttk.Button(scene_bar, text=self.t("prompts.saveItem"), command=self.save_item).pack(
             side="right"
         )
         tabs = ttk.Notebook(editor)
-        tabs.pack(fill="both", expand=True)
         positive_frame, self.positive = labeled_text(tabs, self.t("prompts.positive"), height=8)
         negative_frame, self.negative = labeled_text(tabs, self.t("prompts.negative"), height=8)
         style_frame, self.style_en = labeled_text(tabs, self.t("prompts.styleEn"), height=8)
@@ -77,14 +91,16 @@ class PromptsPage(Page):
         tabs.add(negative_frame, text="Negative")
         tabs.add(style_frame, text="Style")
         tabs.add(reference_frame, text="中文对照")
-        final_frame, self.final = labeled_text(editor, self.t("prompts.final"), height=4)
-        final_frame.pack(fill="x", pady=(8, 6))
-        bottom = ttk.Frame(editor)
-        bottom.pack(fill="x")
+        final_frame, self.final = labeled_text(tabs, self.t("prompts.final"), height=8)
+        tabs.add(final_frame, text="Final")
+        bottom = tk.Frame(editor, background=COLORS["surface"])
         ttk.Button(bottom, text=self.t("common.copy"), command=self.copy_final).pack(side="left")
         self.english_only = tk.BooleanVar(value=False)
         ttk.Checkbutton(
-            bottom, text=self.t("prompts.englishOnly"), variable=self.english_only
+            bottom,
+            text=self.t("prompts.englishOnly"),
+            variable=self.english_only,
+            style="Card.TCheckbutton",
         ).pack(side="left", padx=8)
         ttk.Button(bottom, text=self.t("prompts.exportRun"), command=self.export_run).pack(
             side="left"
@@ -95,6 +111,8 @@ class PromptsPage(Page):
             style="Accent.TButton",
             command=self.generate_image,
         ).pack(side="right")
+        bottom.pack(side="bottom", fill="x")
+        tabs.pack(fill="both", expand=True)
         self.refresh_styles()
         self.refresh_history()
 

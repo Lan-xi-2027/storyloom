@@ -1,4 +1,6 @@
 # StoryLoom example configuration. Never put an API key value in this file.
+# The Windows desktop app stores keys entered in Settings separately, encrypted
+# with Windows DPAPI in %LOCALAPPDATA%\StoryLoom\credentials.json.
 [app]
 # Keep loopback unless you understand the single-user, no-authentication risk.
 host = "127.0.0.1"
@@ -9,7 +11,7 @@ demo_mode = false # Prefer the `storyloom demo` command for an offline demo.
 
 [llm]
 provider = "openai_compatible" # openai_compatible | anthropic | demo
-preset = "custom" # openai | moonshot | deepseek | openrouter | ollama | llamacpp | lmstudio | custom
+preset = "custom" # openai | deepseek | moonshot | openrouter | siliconflow | dashscope | zhipu | anthropic | ollama | llamacpp | lmstudio | custom
 base_url = "" # Empty uses the preset endpoint. Include any required /v1 prefix yourself.
 chat_path = "" # Empty uses /v1/chat/completions for OpenAI-compatible providers.
 model = "" # Required for real providers. No default model is imposed.

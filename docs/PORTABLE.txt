@@ -1,4 +1,4 @@
-StoryLoom 0.2.0 - Windows native portable application
+StoryLoom 0.3.0 - Windows native portable application
 ====================================================
 
 Run StoryLoom.exe. Python, Node, and WebView2 are not required.
@@ -6,11 +6,21 @@ Keep the entire StoryLoom folder together. The native article library opens dire
 Choose Settings -> Use offline demo to explore without an API key.
 Closing the native window stops background workers and exits the application.
 
+The 0.3.0 native interface adds a character-profile workspace: extract named
+characters from your saved articles with your configured model, edit their
+dossiers, and reference them while writing (select them or type @Name in the
+instructions box). The redesigned interface also offers local and commercial
+provider presets, one-click model-list fetch, and encrypted key storage.
+
 This is a native Tk desktop application. It does not open a browser, embed WebView,
 start an HTTP server, or listen on a network port.
 
 Configuration, articles, generated images, and local preferences:
 %LOCALAPPDATA%\StoryLoom
+
+API keys entered in Settings are encrypted with Windows DPAPI for the current
+Windows user in %LOCALAPPDATA%\StoryLoom\credentials.json and are never written
+to config.toml or included in backups.
 
 The optional offline demo uses the separate demo-data subdirectory.
 It does not overwrite the normal data directory. No API key, personal article,

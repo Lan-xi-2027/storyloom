@@ -153,3 +153,117 @@ def test_native_single_window_configuration_and_workflow(tmp_path, monkeypatch):
         if app is not None:
             app.close()
         gc.collect()
+
+
+def test_native_character_extraction_editing_and_writing_context(tmp_path, monkeypatch):
+    pytest.importorskip("tkinter")
+    from storyloom.native.app import NativeApplication
+    from storyloom.native.widgets import get_text
+
+    runtime = demo_native(tmp_path, monkeypatch)
+    config = runtime.config
+    runtime.close()
+    app = None
+    try:
+        app = NativeApplication(config)
+        app.root.withdraw()
+        article = app.runtime.articles.list()[0]
+        characters = app.pages["characters"]
+        app.show_page("characters")
+        characters.article_choice.set(article["title"])
+        items = app.runtime.extract_characters(
+            app.runtime.articles.get(article["id"])["content"], article["id"]
+        )
+        assert [item["name"] for item in items] == ["Mara", "The Porter"]
+        characters.refresh_list(items[0]["id"])
+        characters.tree.selection_set(str(items[0]["id"]))
+        characters.select_character()
+        assert characters.name.get() == "Mara"
+        characters.role.delete(0, "end")
+        characters.role.insert(0, "Traveler")
+        characters.save()
+        assert app.runtime.characters.get(items[0]["id"])["role"] == "Traveler"
+
+        writing = app.pages["writing"]
+        app.show_page("writing")
+        assert {character["name"] for character in writing.characters} == {"Mara", "The Porter"}
+        writing.instruction.insert("1.0", "@Mara 继续写下一段")
+        selected = writing.selected_characters(get_text(writing.instruction))
+        assert [character["name"] for character in selected] == ["Mara"]
+
+        async def collect() -> str:
+            tokens = []
+            async for token in app.runtime.write(
+                "continue",
+                "The station waited.",
+                get_text(writing.instruction),
+                characters=selected,
+            ):
+                tokens.append(token)
+            return "".join(tokens)
+
+        assert "station lights" in asyncio.run(collect())
+
+        characters.search.delete(0, "end")
+        characters.search.insert(0, "Traveler")
+        characters.refresh_list()
+        assert len(characters.tree.get_children()) == 1
+        monkeypatch.setattr(
+            "storyloom.native.characters.messagebox.askyesno", lambda *args, **kwargs: True
+        )
+        characters.delete()
+        assert app.runtime.characters.count() == 1
+    finally:
+        if app is not None:
+            app.close()
+        gc.collect()
+
+
+def test_native_settings_presets_models_and_stored_key(tmp_path, monkeypatch):
+    pytest.importorskip("tkinter")
+    from storyloom.native.app import NativeApplication
+
+    runtime = demo_native(tmp_path, monkeypatch)
+    config = runtime.config
+    runtime.close()
+    app = None
+    try:
+        app = NativeApplication(config)
+        app.root.withdraw()
+        settings = app.pages["settings"]
+        ollama_display = next(
+            display
+            for display, entry in settings._preset_entries.items()
+            if entry["key"] == "ollama"
+        )
+        settings.preset.set(ollama_display)
+        settings._preset_selected()
+        assert settings.provider.get() == "openai_compatible"
+        assert settings.base_url.get() == "http://127.0.0.1:11434"
+        assert settings.chat_path.get() == "/v1/chat/completions"
+        assert app.runtime.fetch_models() == ["local-demo"]
+
+        app.runtime.store_api_key("sk-test-local-only")
+        assert app.runtime.has_stored_key()
+        stored_text = app.runtime.secrets.path.read_text(encoding="utf-8")
+        assert "sk-test-local-only" not in stored_text
+        app.runtime.clear_api_key()
+        assert not app.runtime.has_stored_key()
+
+        settings.model.set("llama3.2")
+        settings.language.set("en-US")
+        settings.api_key.delete(0, "end")
+        settings.api_key.insert(0, "sk-test-saved-key")
+        settings.save()
+        assert app.runtime.has_stored_key()
+        assert app.language == "en-US"
+        assert app.runtime.config.llm.preset == "ollama"
+        assert app.runtime.config.llm.base_url == "http://127.0.0.1:11434"
+        rendered = app.runtime.config.source_path.read_text(encoding="utf-8")
+        assert "sk-test-saved-key" not in rendered
+        assert "sk-test-saved-key" not in app.runtime.secrets.path.read_text(encoding="utf-8")
+        app.runtime.clear_api_key()
+    finally:
+        if app is not None:
+            app.close()
+        gc.collect()

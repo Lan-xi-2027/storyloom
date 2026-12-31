@@ -51,3 +51,34 @@ def demo_scenes(prompt: str) -> dict:
             }
         )
     return {"scenes": scenes}
+
+
+def demo_characters() -> dict:
+    return {
+        "characters": [
+            {
+                "name": "Mara",
+                "aliases": "",
+                "role": "Traveler waiting for the last train",
+                "summary": "A young traveler on the empty Bellweather platform, carrying an unsigned letter.",
+                "appearance": "",
+                "personality": "Quiet, observant, and hesitant about leaving.",
+                "background": "She holds an unsigned letter and waits for a train that was reported cancelled.",
+                "relationships": "",
+                "voice": "",
+                "notes": "Generic offline demo character.",
+            },
+            {
+                "name": "The Porter",
+                "aliases": "porter",
+                "role": "Station porter",
+                "summary": "A porter who wheels a cart past the locked ticket office and warns Mara about the train.",
+                "appearance": "",
+                "personality": "",
+                "background": "",
+                "relationships": "",
+                "voice": "",
+                "notes": "Generic offline demo character.",
+            },
+        ]
+    }

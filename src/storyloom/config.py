@@ -23,6 +23,10 @@ LLM_PRESETS: dict[str, str] = {
     "moonshot": "https://api.moonshot.cn",
     "deepseek": "https://api.deepseek.com",
     "openrouter": "https://openrouter.ai/api",
+    "siliconflow": "https://api.siliconflow.cn",
+    "dashscope": "https://dashscope.aliyuncs.com/compatible-mode",
+    "zhipu": "https://open.bigmodel.cn/api/paas/v4",
+    "anthropic": "https://api.anthropic.com",
     "ollama": "http://127.0.0.1:11434",
     "llamacpp": "http://127.0.0.1:8080",
     "lmstudio": "http://127.0.0.1:1234",
@@ -85,7 +89,10 @@ class LLMConfig(BaseModel):
 
     @property
     def resolved_base_url(self) -> str:
-        return (self.base_url or LLM_PRESETS[self.preset]).rstrip("/")
+        base = self.base_url or LLM_PRESETS[self.preset]
+        if not base and self.provider == "anthropic":
+            base = LLM_PRESETS["anthropic"]
+        return base.rstrip("/")
 
     @property
     def resolved_chat_path(self) -> str:

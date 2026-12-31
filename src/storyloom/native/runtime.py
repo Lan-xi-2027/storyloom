@@ -3,20 +3,26 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-from storyloom.config import StoryConfig
+from storyloom.config import LLMConfig, StoryConfig
 from storyloom.db import Database
 from storyloom.demo import seed_demo
 from storyloom.promptlab.export import export_items
 from storyloom.promptlab.styles import get_style, list_styles
 from storyloom.providers.image.registry import create_image
+from storyloom.providers.llm.catalog import fetch_models as fetch_provider_models
 from storyloom.providers.llm.registry import create_llm
+from storyloom.secrets import SecretStore, SecretStoreError, apply_stored_key
+from storyloom.secrets import default_secret_path as secret_path
 from storyloom.services.articles import ArticleService
 from storyloom.services.backup import export_archive, restore_archive
+from storyloom.services.characters import CharacterService
+from storyloom.services.characters import extract_characters as extract_profiles
 from storyloom.services.images import ImageService
 from storyloom.services.promptlab import PromptService, generate_scenes
 from storyloom.services.writing import writing_messages
@@ -27,11 +33,14 @@ class NativeRuntime:
 
     def __init__(self, config: StoryConfig):
         self.config = config
+        self.secrets = SecretStore(secret_path())
+        apply_stored_key(config.llm.api_key_env)
         self.database = Database(config.data_dir)
         self.database.initialize()
         if config.app.demo_mode:
             seed_demo(self.database)
         self.articles = ArticleService(self.database)
+        self.characters = CharacterService(self.database)
         self.prompts = PromptService(self.database, config)
         self.images = ImageService(self.database, config)
         self._image_loop = asyncio.new_event_loop()
@@ -51,10 +60,16 @@ class NativeRuntime:
     def styles(self) -> list[dict[str, Any]]:
         return [style.model_dump() for style in list_styles(self.config.data_dir)]
 
-    async def write(self, mode: str, text: str, instruction: str) -> AsyncIterator[str]:
+    async def write(
+        self,
+        mode: str,
+        text: str,
+        instruction: str,
+        characters: list[dict[str, Any]] | None = None,
+    ) -> AsyncIterator[str]:
         provider = create_llm(self.config.llm)
         result = await provider.chat(
-            writing_messages(mode, text, instruction),
+            writing_messages(mode, text, instruction, characters),
             stream=True,
         )
         if isinstance(result, str):
@@ -62,6 +77,33 @@ class NativeRuntime:
         else:
             async for token in result:
                 yield token
+
+    def extract_characters(self, text: str, article_id: int | None = None) -> list[dict[str, Any]]:
+        provider = create_llm(self.config.llm)
+        items = self.run_async(extract_profiles(provider, text))
+        return self.characters.import_extracted(items, article_id)
+
+    def fetch_models(self, config: LLMConfig | None = None) -> list[str]:
+        return self.run_async(fetch_provider_models(config or self.config.llm))
+
+    def has_stored_key(self) -> bool:
+        try:
+            return bool(self.secrets.get(self.config.llm.api_key_env))
+        except SecretStoreError:
+            return False
+
+    def store_api_key(self, value: str) -> None:
+        name = self.config.llm.api_key_env
+        self.secrets.set(name, value)
+        os.environ[name] = value
+
+    def clear_api_key(self) -> bool:
+        name = self.config.llm.api_key_env
+        os.environ.pop(name, None)
+        try:
+            return self.secrets.delete(name)
+        except SecretStoreError:
+            return False
 
     def generate_prompts(
         self,

@@ -12,7 +12,7 @@ from typing import Any
 
 from PIL import Image, ImageTk
 
-from .widgets import Page
+from .widgets import COLORS, Card, Page
 
 
 class ImagesPage(Page):
@@ -20,7 +20,7 @@ class ImagesPage(Page):
         self.records: dict[str, dict[str, Any]] = {}
         self.preview_image: Any = None
         self.heading(self.t("nav.images"), self.t("images.subtitle"))
-        toolbar = ttk.Frame(self)
+        toolbar = tk.Frame(self, background=COLORS["background"])
         toolbar.pack(fill="x", pady=(0, 12))
         ttk.Button(toolbar, text=self.t("common.refresh"), command=self.refresh).pack(side="left")
         ttk.Button(toolbar, text=self.t("images.retry"), command=self.retry).pack(
@@ -32,23 +32,54 @@ class ImagesPage(Page):
         )
         body = ttk.Panedwindow(self, orient="horizontal")
         body.pack(fill="both", expand=True)
-        left = ttk.Frame(body, width=430)
-        right = ttk.Frame(body, padding=(16, 0, 0, 0))
-        body.add(left, weight=1)
-        body.add(right, weight=1)
+        left_card = Card(body, padding=14)
+        right_card = Card(body, padding=16)
+        body.add(left_card, weight=1)
+        body.add(right_card, weight=1)
+        left = left_card.body
+        right = right_card.body
+        tree_frame = tk.Frame(left, background=COLORS["surface"])
+        tree_frame.pack(fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical")
         self.tree = ttk.Treeview(
-            left, columns=("status", "backend", "seed"), show="headings", selectmode="browse"
+            tree_frame,
+            columns=("status", "backend", "seed"),
+            show="headings",
+            selectmode="browse",
+            yscrollcommand=scrollbar.set,
         )
+        scrollbar.configure(command=self.tree.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.tree.pack(side="left", fill="both", expand=True)
         for key, width in (("status", 100), ("backend", 100), ("seed", 120)):
             self.tree.heading(key, text=self.t(f"images.{key}"))
             self.tree.column(key, width=width)
-        self.tree.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.select)
         self.tree.bind("<Double-1>", lambda _event: self.open_image())
-        self.preview = ttk.Label(right, text=self.t("images.none"), anchor="center")
+        preview_frame = tk.Frame(right, background=COLORS["surface_alt"], height=360)
+        preview_frame.pack(fill="both", expand=True)
+        preview_frame.pack_propagate(False)
+        self.preview = tk.Label(
+            preview_frame,
+            text=self.t("images.none"),
+            background=COLORS["surface_alt"],
+            foreground=COLORS["muted"],
+            anchor="center",
+            justify="center",
+            wraplength=520,
+        )
         self.preview.pack(fill="both", expand=True)
-        self.details = ttk.Label(right, text="", justify="left", wraplength=460)
-        self.details.pack(fill="x", pady=12)
+        self.details = tk.Label(
+            right,
+            text="",
+            justify="left",
+            anchor="w",
+            background=COLORS["surface"],
+            foreground=COLORS["muted"],
+            wraplength=560,
+            font=("Microsoft YaHei UI", 9),
+        )
+        self.details.pack(fill="x", pady=(12, 0))
         self.refresh()
 
     def refresh(self) -> None:
@@ -83,7 +114,7 @@ class ImagesPage(Page):
         if path and path.suffix.lower() in {".png", ".gif", ".jpg", ".jpeg", ".webp"}:
             try:
                 with Image.open(path) as source:
-                    source.thumbnail((480, 480))
+                    source.thumbnail((480, 340))
                     self.preview_image = ImageTk.PhotoImage(source.copy())
                 self.preview.configure(image=self.preview_image, text="")
             except (OSError, tk.TclError):

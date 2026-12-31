@@ -26,7 +26,7 @@ Do not expose the raw app directly to the Internet. If remote access is essentia
 ## Provider and secret safety
 
 - Text is sent only when the user explicitly requests a configured provider operation. Review the provider's own privacy policy.
-- Store keys in environment variables or local `.env`, never `config.toml`, Git, screenshots, logs, issue reports, or generated examples.
+- Store keys in environment variables or local `.env` for browser/CLI use. In the Windows desktop app, keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json` (never `config.toml`, Git, screenshots, logs, issue reports, generated examples, or backups).
 - Provider errors intentionally exclude response bodies and headers. Do not weaken this behavior in debugging patches submitted upstream.
 - Backups contain user writing and generated images. Configuration is sanitized, but the archive itself is sensitive; store and share it accordingly.
 

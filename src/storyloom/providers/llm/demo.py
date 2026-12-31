@@ -20,7 +20,11 @@ class DemoLLMProvider(LLMProvider):
         self, messages: list[dict[str, str]], *, stream: bool = True
     ) -> AsyncIterator[str] | str:
         prompt = messages[-1]["content"] if messages else ""
-        if '"scenes"' in prompt or "strict JSON" in prompt:
+        if '"characters"' in prompt and '"aliases"' in prompt:
+            from storyloom.demo import demo_characters
+
+            text = __import__("json").dumps(demo_characters(), ensure_ascii=False)
+        elif '"scenes"' in prompt or "strict JSON" in prompt:
             from storyloom.demo import demo_scenes
 
             scene_prompt = "\n".join(message["content"] for message in messages)

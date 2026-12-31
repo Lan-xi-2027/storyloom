@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from storyloom.i18n import negotiate, translate
 from storyloom.providers.errors import ProviderFailure
 from storyloom.providers.llm.registry import create_llm
+from storyloom.services.characters import CharacterService, resolve_mentions
 from storyloom.services.writing import writing_messages
 
 router = APIRouter(prefix="/api/writing", tags=["writing"])
@@ -26,6 +27,7 @@ class WritingInput(BaseModel):
     instruction: str = Field(default="", max_length=10_000)
     article_id: int | None = None
     chapter_id: int | None = None
+    character_ids: list[int] = Field(default_factory=list, max_length=50)
     stream: bool = True
 
 
@@ -36,7 +38,18 @@ def sse(event: str, data: dict) -> str:
 @router.post("/generate")
 async def generate(payload: WritingInput, request: Request) -> StreamingResponse:
     provider = create_llm(request.app.state.config.llm)
-    messages = writing_messages(payload.mode, payload.text, payload.instruction)
+    all_characters = CharacterService(request.app.state.database).list()
+    selected_ids = set(payload.character_ids)
+    chosen = {
+        character["id"]: character
+        for character in all_characters
+        if character["id"] in selected_ids
+    }
+    for character in resolve_mentions(payload.instruction, all_characters):
+        chosen[character["id"]] = character
+    messages = writing_messages(
+        payload.mode, payload.text, payload.instruction, list(chosen.values())
+    )
 
     async def stream() -> AsyncIterator[str]:
         try:

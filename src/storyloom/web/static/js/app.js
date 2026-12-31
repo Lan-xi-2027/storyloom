@@ -3,6 +3,7 @@ import { app, escapeHtml } from './components.js';
 import { configureI18n, t } from './i18n.js';
 import { notFound, renderRoute, route, startRouter } from './router.js';
 import { articlesPage, editArticle } from './pages/articles.js';
+import { charactersPage } from './pages/characters.js';
 import { imagesPage } from './pages/images.js';
 import { promptlabPage } from './pages/promptlab.js';
 import { settingsPage } from './pages/settings.js';
@@ -26,6 +27,7 @@ async function bootstrap() {
     route('articles', articlesPage);
     route('editor', editArticle);
     route('writing', writingPage);
+    route('characters', charactersPage);
     route('promptlab', promptlabPage);
     route('images', imagesPage);
     route('settings', settingsPage);
@@ -42,8 +44,8 @@ function renderNavigation() {
   const navigation = document.querySelector('#navigation');
   navigation.hidden = false;
   navigation.innerHTML = [
-    ['articles', 'nav.articles'], ['writing', 'nav.writing'], ['promptlab', 'nav.promptlab'],
-    ['images', 'nav.images'], ['settings', 'nav.settings'],
+    ['articles', 'nav.articles'], ['writing', 'nav.writing'], ['characters', 'nav.characters'],
+    ['promptlab', 'nav.promptlab'], ['images', 'nav.images'], ['settings', 'nav.settings'],
   ].map(([path, key]) => `<a href="#${path}">${t(key)}</a>`).join('');
 }
 

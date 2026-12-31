@@ -1,10 +1,10 @@
 # StoryLoom
 
-**A local-first writing workbench: an article library, AI continuation and rewriting, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
+**A local-first writing workbench: an article library, AI continuation and rewriting, character profiles extracted from your own articles, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
 
 [简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
 
-> **v0.2.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+> **v0.3.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
 
 <!-- Add a screenshot or short demo GIF here before publishing. Do not include private writing, local paths, or API keys. -->
 ![Screenshot placeholder](docs/screenshot-placeholder.svg)
@@ -12,7 +12,9 @@
 ## Features
 
 - **Article library:** create, search, read, edit, and organize chapters; import pasted text, Markdown, TXT, and optional DOCX.
-- **AI writing:** continue or rewrite with streaming output and cancellation through OpenAI-compatible or Anthropic APIs.
+- **AI writing:** continue or rewrite with streaming output and cancellation through OpenAI-compatible or Anthropic APIs; bring character profiles in by selection or `@name`.
+- **Character profiles:** extract named characters from your saved articles with the configured LLM, edit dossiers by hand, and reference them during writing.
+- **Quick provider setup (desktop):** local (Ollama, LM Studio, llama.cpp) and commercial (OpenAI, DeepSeek, Moonshot, OpenRouter, SiliconFlow, DashScope, Zhipu, Anthropic) presets, one-click model-list fetch, and DPAPI-encrypted key storage.
 - **Prompt workshop:** generate multiple visual scenes in one request; strict JSON validation and one automatic repair attempt.
 - **Editable three-part prompts:** positive, negative, and style fields; weighted-tag preservation, deduplication, and non-destructive length warnings.
 - **Bilingual workflow:** English prompts are authoritative and are the only prompt text sent to image generation; Chinese references can be hidden or omitted from exports.
@@ -26,9 +28,9 @@
 
 ### Windows desktop app (no Python required)
 
-Download and extract [`StoryLoom-0.2.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.2.0/StoryLoom-0.2.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or configure your own provider. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-0.3.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.3.0/StoryLoom-0.3.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
 
-This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
+This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, character profiles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. API keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json`, never in `config.toml` or backups. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 
 ### Try the offline demo from source
 
@@ -115,6 +117,9 @@ See [`config.example.toml`](config.example.toml) for all options, comments, and 
 | Moonshot | `https://api.moonshot.cn` | OpenAI-compatible chat endpoint. |
 | DeepSeek | `https://api.deepseek.com` | OpenAI-compatible chat endpoint. |
 | OpenRouter | `https://openrouter.ai/api` | OpenAI-compatible endpoint; model availability varies. |
+| SiliconFlow | `https://api.siliconflow.cn` | OpenAI-compatible endpoint; model availability varies. |
+| Alibaba DashScope | `https://dashscope.aliyuncs.com/compatible-mode` | OpenAI-compatible compatible-mode endpoint. |
+| Zhipu GLM | `https://open.bigmodel.cn/api/paas/v4` | OpenAI-compatible; chat path `/chat/completions`. |
 | Ollama | `http://127.0.0.1:11434` | Enable/use its OpenAI-compatible endpoint. |
 | llama.cpp | `http://127.0.0.1:8080` | Use the server's compatible endpoint. |
 | LM Studio | `http://127.0.0.1:1234` | Use the local server's compatible endpoint. |
@@ -163,7 +168,7 @@ Length warnings are advisory; prompts are never silently truncated. Chinese refe
 - StoryLoom has no telemetry, usage statistics, account system, tracking pixels, or automatic update checks.
 - **Only APIs you explicitly configure can receive the text you submit to them.** The demo uses no external API.
 - The app binds to `127.0.0.1` by default. Binding to another address displays warnings; the app has no authentication and is intended for one trusted local user.
-- API keys are never included in browser settings responses, example configuration, provider errors, or generated backup configuration. Do not put them in source files, screenshots, issue reports, or shell history shared with others.
+- API keys are never included in browser settings responses, example configuration, provider errors, or generated backup configuration. In the desktop app, keys entered in Settings are stored DPAPI-encrypted for the current Windows user in `%LOCALAPPDATA%\StoryLoom\credentials.json`. Do not put them in source files, screenshots, issue reports, or shell history shared with others.
 - Markdown raw HTML is disabled by escaping; image and archive paths are traversal-checked; import and archive sizes are limited.
 - Back up before testing pre-release migrations. Migration and restore operations preserve database snapshots under `data/backups/`.
 

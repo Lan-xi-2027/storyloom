@@ -10,17 +10,41 @@ from collections.abc import Callable
 from tkinter import ttk
 from typing import Any
 
+FONT_FAMILY = "Microsoft YaHei UI"
+
 COLORS = {
-    "background": "#f4f1e9",
-    "sidebar": "#1c2e25",
-    "sidebar_active": "#385344",
-    "surface": "#fffdf8",
-    "ink": "#17241e",
-    "muted": "#65746b",
-    "accent": "#b6653d",
-    "accent_hover": "#945036",
-    "line": "#d9ddd5",
+    "background": "#f4f5fa",
+    "surface": "#ffffff",
+    "surface_alt": "#f8f9fd",
+    "sidebar": "#15172c",
+    "sidebar_hover": "#1d2040",
+    "sidebar_active": "#2a2d55",
+    "sidebar_text": "#d5d8ee",
+    "sidebar_muted": "#8d92b5",
+    "ink": "#161a33",
+    "muted": "#667085",
+    "subtle": "#98a0b3",
+    "accent": "#5b5bd6",
+    "accent_hover": "#4949c4",
+    "accent_soft": "#eceafe",
+    "line": "#e4e7f0",
+    "line_strong": "#ccd2e2",
+    "danger": "#d14343",
+    "danger_hover": "#b53535",
+    "danger_soft": "#fdecec",
+    "success": "#15803d",
+    "selection": "#e4e2ff",
 }
+
+NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
+    ("articles", "▤", "nav.library"),
+    ("writing", "✎", "nav.writing"),
+    ("characters", "◉", "nav.characters"),
+    ("prompts", "✦", "nav.prompts"),
+    ("styles", "◈", "nav.styles"),
+    ("images", "▣", "nav.images"),
+    ("settings", "⚙", "nav.settings"),
+)
 
 
 def text_widget(parent: tk.Misc, *, height: int = 8, wrap: str = "word") -> tk.Text:
@@ -31,22 +55,26 @@ def text_widget(parent: tk.Misc, *, height: int = 8, wrap: str = "word") -> tk.T
         undo=True,
         relief="flat",
         borderwidth=0,
+        highlightthickness=1,
+        highlightbackground=COLORS["line"],
+        highlightcolor=COLORS["accent"],
         background=COLORS["surface"],
         foreground=COLORS["ink"],
         insertbackground=COLORS["ink"],
-        selectbackground="#d8e6d9",
-        font=("Microsoft YaHei UI", 10),
+        selectbackground=COLORS["selection"],
+        selectforeground=COLORS["ink"],
+        font=(FONT_FAMILY, 10),
         padx=12,
         pady=10,
-        spacing1=2,
-        spacing3=4,
+        spacing1=3,
+        spacing3=5,
     )
     return widget
 
 
 def labeled_text(parent: tk.Misc, label: str, *, height: int = 8) -> tuple[ttk.Frame, tk.Text]:
-    frame = ttk.Frame(parent)
-    ttk.Label(frame, text=label, style="FieldLabel.TLabel").pack(anchor="w", pady=(0, 5))
+    frame = ttk.Frame(parent, style="Card.TFrame")
+    ttk.Label(frame, text=label, style="CardLabel.TLabel").pack(anchor="w", pady=(0, 6))
     editor = text_widget(frame, height=height)
     editor.pack(fill="both", expand=True)
     return frame, editor
@@ -61,11 +89,138 @@ def get_text(widget: tk.Text) -> str:
     return widget.get("1.0", "end-1c")
 
 
+class Card(tk.Frame):
+    """White surface panel with a subtle one-pixel border and padded body."""
+
+    def __init__(self, parent: tk.Misc, *, padding: int = 18, **kwargs: Any):
+        super().__init__(
+            parent,
+            background=COLORS["surface"],
+            highlightbackground=COLORS["line"],
+            highlightthickness=1,
+            bd=0,
+            **kwargs,
+        )
+        self.body = tk.Frame(self, background=COLORS["surface"])
+        self.body.pack(fill="both", expand=True, padx=padding, pady=padding)
+
+
+class ScrollableFrame(tk.Frame):
+    """Vertical scroll container; place content inside ``inner``."""
+
+    def __init__(self, parent: tk.Misc):
+        super().__init__(parent, background=COLORS["background"])
+        self.canvas = tk.Canvas(self, background=COLORS["background"], highlightthickness=0, bd=0)
+        self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.inner = tk.Frame(self.canvas, background=COLORS["background"])
+        self._window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.scrollbar.pack(side="right", fill="y")
+        self.inner.bind("<Configure>", self._on_inner_configure)
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
+        self.bind_all("<MouseWheel>", self._on_wheel)
+
+    def _on_inner_configure(self, _event: tk.Event | None = None) -> None:
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+    def _on_canvas_configure(self, event: tk.Event) -> None:
+        self.canvas.itemconfigure(self._window, width=event.width)
+
+    def _on_wheel(self, event: tk.Event) -> None:
+        widget = self.winfo_containing(event.x_root, event.y_root)
+        if widget is None or not str(widget).startswith(str(self)):
+            return
+        if self.inner.winfo_height() <= self.canvas.winfo_height():
+            return
+        self.canvas.yview_scroll(int(-event.delta / 120), "units")
+
+    def destroy(self) -> None:
+        with contextlib.suppress(tk.TclError):
+            self.unbind_all("<MouseWheel>")
+        super().destroy()
+
+
+class NavButton(tk.Frame):
+    """Sidebar navigation item with an icon, label, and accent indicator bar."""
+
+    def __init__(self, parent: tk.Misc, icon: str, text: str, command: Callable[[], None]):
+        super().__init__(parent, background=COLORS["sidebar"], cursor="hand2")
+        self.command = command
+        self.active = False
+        self.indicator = tk.Frame(self, width=3, background=COLORS["sidebar"])
+        self.indicator.pack(side="left", fill="y", padx=(0, 0))
+        self.icon = tk.Label(
+            self,
+            text=icon,
+            background=COLORS["sidebar"],
+            foreground=COLORS["sidebar_muted"],
+            font=(FONT_FAMILY, 11),
+            width=2,
+            anchor="center",
+        )
+        self.icon.pack(side="left", padx=(10, 4), pady=9)
+        self.label = tk.Label(
+            self,
+            text=text,
+            background=COLORS["sidebar"],
+            foreground=COLORS["sidebar_text"],
+            font=(FONT_FAMILY, 10),
+            anchor="w",
+        )
+        self.label.pack(side="left", fill="x", expand=True, pady=9)
+        for widget in (self, self.icon, self.label):
+            widget.bind("<Button-1>", self._clicked)
+            widget.bind("<Enter>", self._entered)
+            widget.bind("<Leave>", self._left)
+
+    def _clicked(self, _event: tk.Event | None = None) -> None:
+        self.command()
+
+    def _entered(self, _event: tk.Event | None = None) -> None:
+        if not self.active:
+            self._paint(COLORS["sidebar_hover"], COLORS["sidebar_text"], COLORS["sidebar_muted"])
+
+    def _left(self, _event: tk.Event | None = None) -> None:
+        if not self.active:
+            self._paint(COLORS["sidebar"], COLORS["sidebar_text"], COLORS["sidebar_muted"])
+
+    def _paint(self, background: str, foreground: str, icon: str) -> None:
+        self.configure(background=background)
+        if not self.active:
+            self.indicator.configure(background=background)
+        self.icon.configure(background=background, foreground=icon)
+        self.label.configure(background=background, foreground=foreground)
+
+    def set_active(self, active: bool) -> None:
+        self.active = active
+        if active:
+            self.configure(background=COLORS["sidebar_active"])
+            self.indicator.configure(background=COLORS["accent"])
+            self.icon.configure(
+                background=COLORS["sidebar_active"], foreground=COLORS["accent_soft"]
+            )
+            self.label.configure(
+                background=COLORS["sidebar_active"],
+                foreground="#ffffff",
+                font=(FONT_FAMILY, 10, "bold"),
+            )
+        else:
+            self.configure(background=COLORS["sidebar"])
+            self.indicator.configure(background=COLORS["sidebar"])
+            self.icon.configure(background=COLORS["sidebar"], foreground=COLORS["sidebar_muted"])
+            self.label.configure(
+                background=COLORS["sidebar"],
+                foreground=COLORS["sidebar_text"],
+                font=(FONT_FAMILY, 10),
+            )
+
+
 class Page(ttk.Frame):
     """Base class for a native page that runs work off the UI thread."""
 
     def __init__(self, parent: tk.Misc, app: Any):
-        super().__init__(parent, padding=24, style="Page.TFrame")
+        super().__init__(parent, padding=28, style="Page.TFrame")
         self.app = app
         self.runtime = app.runtime
         self._events: queue.Queue[tuple[Callable[..., None], tuple[Any, ...]]] = queue.Queue()
@@ -81,7 +236,7 @@ class Page(ttk.Frame):
 
     def heading(self, title: str, subtitle: str) -> None:
         ttk.Label(self, text=title, style="Title.TLabel").pack(anchor="w")
-        ttk.Label(self, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(4, 20))
+        ttk.Label(self, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(6, 20))
 
     def run_background(
         self,

@@ -4,12 +4,12 @@ StoryLoom's Windows distribution is a **pure native Tk desktop application**. It
 
 ## Run the portable application
 
-1. Download [`StoryLoom-0.2.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.2.0/StoryLoom-0.2.0-windows-x64-portable.zip).
+1. Download [`StoryLoom-0.3.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.3.0/StoryLoom-0.3.0-windows-x64-portable.zip).
 2. Extract the ZIP and open the `StoryLoom` folder.
 3. Run `StoryLoom.exe`. Python, Node, and WebView2 are not required.
 4. The article library opens directly. To explore without configuration, choose **Settings → Use offline demo**.
 
-The native window includes the article/chapter library, streaming writing with cancellation, prompt editing and export, custom style-template management, image preview/retry, provider settings, and portable backup/restore. Closing the window stops background workers and exits the process.
+The native window includes the article/chapter library, streaming writing with cancellation, a character-profile workspace (extract from articles, edit dossiers, reference them by selection or `@name` while writing), prompt editing and export, custom style-template management, image preview/retry, provider settings with local/commercial presets and model-list fetch, and portable backup/restore. Closing the window stops background workers and exits the process.
 
 The application supports 64-bit Windows 10/11. Local builds are unsigned; a production publisher should sign the executable with their own certificate.
 
@@ -17,11 +17,14 @@ The application supports 64-bit Windows 10/11. Local builds are unsigned; a prod
 
 Desktop mode changes to `%LOCALAPPDATA%\StoryLoom` before loading configuration:
 
-- `config.toml`: provider configuration; API keys are environment-only.
+- `config.toml`: provider configuration; it never contains the API key value.
+- `credentials.json`: API keys entered in Settings, encrypted with Windows DPAPI for the current Windows user; never included in backups.
 - `.env`: optional user-created environment file, never included in the package.
 - `data/`: articles, prompt history, images, settings, and database backups.
 - `demo-data/`: isolated fictional demo data.
 - `desktop.json`: only the demo launch preference.
+
+If no key is stored in `credentials.json`, the desktop app still reads the environment variable named by `llm.api_key_env` like the browser and CLI modes do.
 
 Moving or renaming the extracted application directory does not move this data. Use **Settings → Export full backup** before transferring a workspace. The normal browser CLI retains its existing working-directory and `~/.config/storyloom` discovery behavior.
 

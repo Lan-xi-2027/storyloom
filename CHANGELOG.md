@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+### Added
+
+- Character-profile workspace: extract named characters from saved articles with the configured LLM, edit dossiers (appearance, personality, background, relationships, voice, notes), and reference selected profiles or `@name` mentions while writing.
+- SQLite schema migration 2 with a `characters` table; existing v1 backups upgrade automatically on restore.
+- Quick model-provider setup in the desktop Settings page: local (Ollama, LM Studio, llama.cpp) and commercial (OpenAI, DeepSeek, Moonshot, OpenRouter, SiliconFlow, DashScope, Zhipu, Anthropic) presets, one-click model-list fetching, and provider-aware chat/model paths.
+- API keys entered in desktop Settings are encrypted with Windows DPAPI in `%LOCALAPPDATA%\StoryLoom\credentials.json`; environment variables still take precedence and keys never enter `config.toml` or backups.
+- New provider presets (`siliconflow`, `dashscope`, `zhipu`, `anthropic`) and OpenAI-compatible model-endpoint derivation from the chat path.
+- Character extraction in the offline demo provider, plus tests for characters, provider catalog, secret storage, and native UI workflows.
+
+### Changed
+
+- Redesigned native Tk interface: new color palette and typography, icon sidebar navigation, card-based pages, DPI-aware rendering, a scrollable Settings page, and keyboard shortcuts (Ctrl+S save; Ctrl+1…5 pages).
+- Writing workspace restructured with a side panel for instructions, character profiles, and output actions.
+- Prompt workshop keeps the editable prompt tabs visible at smaller window sizes and moves the final assembled prompt into its own tab.
+- Documentation and security notes updated for character profiles, provider presets, and desktop key storage.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
@@ -42,6 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Escaped Markdown raw HTML, safe image paths, restricted archive members, and upload/expansion limits.
 - No telemetry, account system, hosted front-end resources, or automatic update requests.
 
-[Unreleased]: https://github.com/Lan-xi-2027/storyloom/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Lan-xi-2027/storyloom/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Lan-xi-2027/storyloom/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Lan-xi-2027/storyloom/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Lan-xi-2027/storyloom/releases/tag/v0.1.0

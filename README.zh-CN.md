@@ -1,10 +1,10 @@
 # StoryLoom
 
-**本地优先写作工作台：文章库、AI 续写/改写、正面/负面/风格三联生图提示词工坊。英文提示词为准、中文可选对照，支持自建风格模板，也可选择本地生图后端。单机、单用户、无账号、无遥测。**
+**本地优先写作工作台：文章库、AI 续写/改写、从文章提取的角色档案、正面/负面/风格三联生图提示词工坊。英文提示词为准、中文可选对照，支持自建风格模板，也可选择本地生图后端。单机、单用户、无账号、无遥测。**
 
 [English](README.md) · MIT 许可证 · Python 3.10+ · FastAPI + SQLite + 原生 HTML/CSS/JS
 
-> v0.2.0 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
+> v0.3.0 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
 
 <!-- 发布前可替换为不含个人文章、路径或密钥的截图/GIF。 -->
 ![截图占位](docs/screenshot-placeholder.svg)
@@ -12,7 +12,9 @@
 ## 功能
 
 - 文章库：新建、搜索、阅读、编辑、章节管理；支持粘贴文本、Markdown、TXT，DOCX 为可选扩展。
-- AI 写作：通过 OpenAI 兼容或 Anthropic 接口续写/改写，SSE 流式输出，可随时中断。
+- AI 写作：通过 OpenAI 兼容或 Anthropic 接口续写/改写，SSE 流式输出，可随时中断；可多选角色档案或用 `@名字` 在写作时引用。
+- 角色档案：用已配置的模型从已有文章里提取角色（外貌、性格、背景、关系、说话风格等），可手动编辑；写作页一键带入提示。
+- 模型快捷接入（桌面版）：本地（Ollama、LM Studio、llama.cpp）与商用（OpenAI、DeepSeek、Moonshot、OpenRouter、硅基流动、阿里百炼、智谱 GLM、Anthropic）预设，一键拉取模型列表，Windows 上 DPAPI 加密保存 API Key。
 - 提示词工坊：一次生成多个镜头，严格 JSON 校验，解析失败自动修复重试一次。
 - 三联编辑：正面、负面、风格独立编辑；保留 `(tag:1.2)` 权重、标签去重，超长仅警告不截断。
 - 双语工作流：英文用于生图，中文仅供对照，可隐藏或在导出时排除。
@@ -26,11 +28,11 @@
 
 ### Windows 桌面软件（无需 Python）
 
-1. 下载并解压 [`StoryLoom-0.2.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.2.0/StoryLoom-0.2.0-windows-x64-portable.zip)。
+1. 下载并解压 [`StoryLoom-0.3.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.3.0/StoryLoom-0.3.0-windows-x64-portable.zip)。
 2. 双击 `StoryLoom.exe`，整个 `StoryLoom` 文件夹需要一起保留。
-3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或配置自己的模型服务。
+3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或选择服务预设、拉取模型列表、填写并保存一次 API Key。
 
-这是 Windows 10/11 x64 原生免安装版，使用 Tk 桌面控件，不启动网页服务、不打开浏览器，也不依赖 WebView2 或 Node。关闭窗口会结束后台任务并退出。配置、文章和图片位于 `%LOCALAPPDATA%\StoryLoom`；演示数据单独放在 `demo-data`，不会覆盖正式数据。移动 EXE 或解压目录不影响数据。未签名程序可能触发 SmartScreen，请只运行可信来源的构建，发布者可按 `docs/DESKTOP.md` 自行构建。
+这是 Windows 10/11 x64 原生免安装版，使用 Tk 桌面控件，不启动网页服务、不打开浏览器，也不依赖 WebView2 或 Node。关闭窗口会结束后台任务并退出。配置、文章、角色档案和图片位于 `%LOCALAPPDATA%\StoryLoom`；演示数据单独放在 `demo-data`，不会覆盖正式数据。在设置页填写的 API Key 会用 Windows DPAPI 加密保存在 `%LOCALAPPDATA%\StoryLoom\credentials.json`，不会写进 `config.toml` 或备份。移动 EXE 或解压目录不影响数据。未签名程序可能触发 SmartScreen，请只运行可信来源的构建，发布者可按 `docs/DESKTOP.md` 自行构建。
 
 ### 源码离线体验
 
@@ -117,6 +119,9 @@ provider = "none" # none | comfyui | a1111
 | Moonshot | `https://api.moonshot.cn` | OpenAI 兼容 chat。 |
 | DeepSeek | `https://api.deepseek.com` | OpenAI 兼容 chat。 |
 | OpenRouter | `https://openrouter.ai/api` | 可用模型因账号而异。 |
+| 硅基流动 SiliconFlow | `https://api.siliconflow.cn` | OpenAI 兼容；可用模型因账号而异。 |
+| 阿里百炼 DashScope | `https://dashscope.aliyuncs.com/compatible-mode` | OpenAI 兼容的 compatible-mode 端点。 |
+| 智谱 GLM | `https://open.bigmodel.cn/api/paas/v4` | OpenAI 兼容；聊天路径 `/chat/completions`。 |
 | Ollama | `http://127.0.0.1:11434` | 使用其 OpenAI 兼容端点。 |
 | llama.cpp | `http://127.0.0.1:8080` | 使用服务提供的兼容端点。 |
 | LM Studio | `http://127.0.0.1:1234` | 使用本地服务兼容端点。 |
@@ -165,7 +170,7 @@ provider 不写死节点号，缺节点/字段会明确报错。A1111 支持 ste
 - 无遥测、使用统计、账号系统、跟踪像素或自动更新检查。
 - **只有你明确配置的 API 会收到你主动提交的内容。** demo 不调用外部 API。
 - 默认仅绑定 `127.0.0.1`。改为其他地址会显示警告；项目没有登录认证，面向可信本机单用户。
-- API Key 不会出现在浏览器设置响应、示例配置、provider 错误或备份配置中。不要把密钥放进源码、截图、Issue 或共享的命令历史。
+- API Key 不会出现在浏览器设置响应、示例配置、provider 错误或备份配置中。桌面版在设置页填写的密钥会用 Windows DPAPI 加密保存在 `%LOCALAPPDATA%\StoryLoom\credentials.json`。不要把密钥放进源码、截图、Issue 或共享的命令历史。
 - Markdown 原始 HTML 转义；图片与归档路径穿越校验；导入和归档有大小限制。
 - 迁移和恢复前会保留数据库快照，位于 `data/backups/`。
 

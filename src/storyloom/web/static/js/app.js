@@ -6,6 +6,7 @@ import { articlesPage, editArticle } from './pages/articles.js';
 import { charactersPage } from './pages/characters.js';
 import { imagesPage } from './pages/images.js';
 import { promptlabPage } from './pages/promptlab.js';
+import { relationsPage } from './pages/relations.js';
 import { settingsPage } from './pages/settings.js';
 import { setupPage } from './pages/setup.js';
 import { writingPage } from './pages/writing.js';
@@ -28,6 +29,7 @@ async function bootstrap() {
     route('editor', editArticle);
     route('writing', writingPage);
     route('characters', charactersPage);
+    route('relations', relationsPage);
     route('promptlab', promptlabPage);
     route('images', imagesPage);
     route('settings', settingsPage);
@@ -45,7 +47,8 @@ function renderNavigation() {
   navigation.hidden = false;
   navigation.innerHTML = [
     ['articles', 'nav.articles'], ['writing', 'nav.writing'], ['characters', 'nav.characters'],
-    ['promptlab', 'nav.promptlab'], ['images', 'nav.images'], ['settings', 'nav.settings'],
+    ['relations', 'nav.relations'], ['promptlab', 'nav.promptlab'], ['images', 'nav.images'],
+    ['settings', 'nav.settings'],
   ].map(([path, key]) => `<a href="#${path}">${t(key)}</a>`).join('');
 }
 

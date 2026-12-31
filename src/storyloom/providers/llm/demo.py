@@ -17,10 +17,21 @@ class DemoLLMProvider(LLMProvider):
         return ["local-demo"]
 
     async def chat(
-        self, messages: list[dict[str, str]], *, stream: bool = True
+        self,
+        messages: list[dict[str, str]],
+        *,
+        stream: bool = True,
+        max_tokens: int | None = None,
+        timeout: float | None = None,
     ) -> AsyncIterator[str] | str:
         prompt = messages[-1]["content"] if messages else ""
-        if '"characters"' in prompt and '"aliases"' in prompt:
+        if '"merges"' in prompt or '"queries"' in prompt:
+            text = __import__("json").dumps({"queries": [], "merges": []}, ensure_ascii=False)
+        elif '"relations"' in prompt and '"source_id"' in prompt:
+            from storyloom.demo import demo_relations
+
+            text = __import__("json").dumps(demo_relations(prompt), ensure_ascii=False)
+        elif '"characters"' in prompt and '"aliases"' in prompt:
             from storyloom.demo import demo_characters
 
             text = __import__("json").dumps(demo_characters(), ensure_ascii=False)

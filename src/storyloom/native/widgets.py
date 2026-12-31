@@ -40,6 +40,7 @@ NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("articles", "▤", "nav.library"),
     ("writing", "✎", "nav.writing"),
     ("characters", "◉", "nav.characters"),
+    ("relations", "◎", "nav.relations"),
     ("prompts", "✦", "nav.prompts"),
     ("styles", "◈", "nav.styles"),
     ("images", "▣", "nav.images"),
@@ -144,7 +145,15 @@ class ScrollableFrame(tk.Frame):
 class NavButton(tk.Frame):
     """Sidebar navigation item with an icon, label, and accent indicator bar."""
 
-    def __init__(self, parent: tk.Misc, icon: str, text: str, command: Callable[[], None]):
+    def __init__(
+        self,
+        parent: tk.Misc,
+        icon: str,
+        text: str,
+        command: Callable[[], None],
+        *,
+        pady: int = 9,
+    ):
         super().__init__(parent, background=COLORS["sidebar"], cursor="hand2")
         self.command = command
         self.active = False
@@ -159,7 +168,7 @@ class NavButton(tk.Frame):
             width=2,
             anchor="center",
         )
-        self.icon.pack(side="left", padx=(10, 4), pady=9)
+        self.icon.pack(side="left", padx=(10, 4), pady=pady)
         self.label = tk.Label(
             self,
             text=text,
@@ -168,7 +177,7 @@ class NavButton(tk.Frame):
             font=(FONT_FAMILY, 10),
             anchor="w",
         )
-        self.label.pack(side="left", fill="x", expand=True, pady=9)
+        self.label.pack(side="left", fill="x", expand=True, pady=pady)
         for widget in (self, self.icon, self.label):
             widget.bind("<Button-1>", self._clicked)
             widget.bind("<Enter>", self._entered)

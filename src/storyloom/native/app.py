@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import sys
+import time
 import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import ClassVar
@@ -17,11 +18,25 @@ from .characters import CharactersPage
 from .i18n import language_name, translate
 from .images import ImagesPage
 from .prompts import PromptsPage
+from .relations import RelationsPage
 from .runtime import NativeRuntime
 from .settings import SettingsPage
 from .styles import StylesPage
 from .widgets import COLORS, FONT_FAMILY, NAV_ITEMS, NavButton, Page
 from .writing import WritingPage
+
+
+def create_tk_root() -> tk.Tk:
+    """Create a Tk root, retrying when the bundled Tcl runtime fails to initialise."""
+    last: tk.TclError | None = None
+    for _attempt in range(5):
+        try:
+            return tk.Tk()
+        except tk.TclError as exc:
+            last = exc
+            time.sleep(0.05)
+    assert last is not None
+    raise last
 
 
 class NativeApplication:
@@ -31,6 +46,7 @@ class NativeApplication:
         "articles": ArticlesPage,
         "writing": WritingPage,
         "characters": CharactersPage,
+        "relations": RelationsPage,
         "prompts": PromptsPage,
         "styles": StylesPage,
         "images": ImagesPage,
@@ -40,7 +56,7 @@ class NativeApplication:
     def __init__(self, config: StoryConfig, *, root: tk.Tk | None = None):
         self.runtime = NativeRuntime(config)
         self.language = language_name(config.app.language)
-        self.root = root or tk.Tk()
+        self.root = root or create_tk_root()
         self.root.title("StoryLoom")
         width = min(1360, max(1080, self.root.winfo_screenwidth() - 96))
         height = min(860, max(700, self.root.winfo_screenheight() - 120))
@@ -48,11 +64,19 @@ class NativeApplication:
         self.root.minsize(1080, 700)
         self.root.configure(background=COLORS["background"])
         self.root.protocol("WM_DELETE_WINDOW", self.close)
+        scaling = 1.0
+        with contextlib.suppress(tk.TclError, ValueError):
+            scaling = float(self.root.tk.call("tk", "scaling"))
+        self._compact_navigation = scaling >= 2.2
         self._configure_style()
         self.shell = ttk.Frame(self.root)
         self.shell.pack(fill="both", expand=True)
         self.navigation = tk.Frame(
-            self.shell, background=COLORS["sidebar"], width=228, padx=14, pady=22
+            self.shell,
+            background=COLORS["sidebar"],
+            width=228,
+            padx=14,
+            pady=10 if self._compact_navigation else 22,
         )
         self.navigation.pack(side="left", fill="y")
         self.navigation.pack_propagate(False)
@@ -84,6 +108,7 @@ class NativeApplication:
         self.root.bind("<Control-3>", lambda _event: self.show_page("characters"))
         self.root.bind("<Control-4>", lambda _event: self.show_page("prompts"))
         self.root.bind("<Control-5>", lambda _event: self.show_page("settings"))
+        self.root.bind("<Control-6>", lambda _event: self.show_page("relations"))
 
     def _shortcut_save(self, _event: tk.Event | None = None) -> str:
         page = self.pages.get(self.current_page)
@@ -350,8 +375,9 @@ class NativeApplication:
         )
 
     def _build_navigation(self) -> None:
+        compact = self._compact_navigation
         brand = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        brand.pack(fill="x", pady=(0, 4))
+        brand.pack(fill="x", pady=(0, 2 if compact else 4))
         tk.Label(
             brand,
             text="✦",
@@ -375,22 +401,23 @@ class NativeApplication:
             wraplength=185,
             justify="left",
             font=(FONT_FAMILY, 9),
-        ).pack(fill="x", pady=(0, 22), padx=6)
+        ).pack(fill="x", pady=(0, 8 if compact else 22), padx=6)
         for name, icon, key in NAV_ITEMS:
             button = NavButton(
                 self.navigation,
                 icon,
                 self.t(key),
                 lambda selected=name: self.show_page(selected),
+                pady=2 if compact else 9,
             )
             button.pack(fill="x", pady=2)
             self.nav_items[name] = button
             self.nav_buttons[name] = button.label
         footer = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        footer.pack(side="bottom", fill="x", pady=(12, 0))
+        footer.pack(side="bottom", fill="x", pady=(4 if compact else 12, 0))
         mode = self.t("common.demo") if self.runtime.config.app.demo_mode else "Local / 本地"
         badge = tk.Frame(footer, background=COLORS["sidebar_active"], padx=8, pady=4)
-        badge.pack(anchor="w", pady=(0, 8))
+        badge.pack(anchor="w", pady=(0, 4 if compact else 8))
         tk.Label(
             badge,
             text=mode,
@@ -451,6 +478,9 @@ class NativeApplication:
         characters = self.pages.get("characters")
         if characters is not None:
             characters.refresh_list()
+        relations = self.pages.get("relations")
+        if relations is not None:
+            relations.refresh()
         writing = self.pages.get("writing")
         if writing is not None:
             writing.refresh_characters()

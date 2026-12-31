@@ -19,10 +19,19 @@ def test_character_api_crud_extract_and_writing(tmp_path):
         assert client.get("/api/characters").json()["items"][0]["name"] == "Mara"
         assert client.get("/api/characters?q=Travel").json()["items"]
         patched = client.patch(
-            f"/api/characters/{character['id']}", json={"personality": "Quiet and careful"}
+            f"/api/characters/{character['id']}",
+            json={
+                "personality": "Quiet and careful",
+                "age": "22",
+                "gender": "female",
+                "catchphrases": "Stay close.",
+            },
         )
         assert patched.status_code == 200
         assert patched.json()["personality"] == "Quiet and careful"
+        assert patched.json()["age"] == "22"
+        assert patched.json()["gender"] == "female"
+        assert patched.json()["catchphrases"] == "Stay close."
         assert client.get(f"/api/characters/{character['id']}").status_code == 200
 
         article = client.get("/api/articles").json()["items"][0]
@@ -102,3 +111,83 @@ def test_character_api_batch_extract_selected_and_all(tmp_path):
         assert missing.status_code == 200
         assert missing.json()["articles_total"] == 0
         assert missing.json()["missing"] == [999999]
+
+
+def test_character_network_relation_organize_and_merge_api(tmp_path):
+    with TestClient(create_app(demo_config(tmp_path / "runtime"))) as client:
+        ling = client.post(
+            "/api/characters", json={"name": "乐正绫", "aliases": "阿绫", "role": "客人"}
+        ).json()
+        a_ling = client.post("/api/characters", json={"name": "阿绫", "role": "客人"}).json()
+        luo = client.post(
+            "/api/characters", json={"name": "洛天依", "aliases": "天依", "role": "客人"}
+        ).json()
+        relation = client.post(
+            "/api/characters/relations",
+            json={
+                "source_id": luo["id"],
+                "target_id": ling["id"],
+                "label": "朋友",
+                "detail": "递水",
+            },
+        )
+        assert relation.status_code == 201, relation.text
+        body = relation.json()
+        assert body["source_name"] == "洛天依"
+        assert body["target_name"] == "乐正绫"
+
+        network = client.get("/api/characters/network")
+        assert network.status_code == 200
+        assert len(network.json()["nodes"]) == 3
+        assert network.json()["edges"][0]["label"] == "朋友"
+        assert client.get("/api/characters/relations").json()["items"][0]["id"] == body["id"]
+
+        assert (
+            client.post(
+                "/api/characters/relations",
+                json={"source_id": luo["id"], "target_id": luo["id"], "label": "自己"},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/characters/relations",
+                json={"source_id": luo["id"], "target_id": ling["id"], "label": "朋友"},
+            ).status_code
+            == 422
+        )
+        patched = client.patch(f"/api/characters/relations/{body['id']}", json={"label": "挚友"})
+        assert patched.status_code == 200
+        assert patched.json()["label"] == "挚友"
+        assert (
+            client.patch("/api/characters/relations/999999", json={"label": "x"}).status_code == 404
+        )
+
+        extracted = client.post("/api/characters/relations/extract")
+        assert extracted.status_code == 200, extracted.text
+        assert extracted.json()["added"] == 1
+        assert extracted.json()["characters"] == 3
+
+        organize = client.post("/api/characters/organize", json={"use_web": False})
+        assert organize.status_code == 200, organize.text
+        assert organize.json()["groups"] == []
+
+        merged = client.post(
+            "/api/characters/merge",
+            json={"keep_id": ling["id"], "merge_ids": [a_ling["id"]]},
+        )
+        assert merged.status_code == 200, merged.text
+        item = merged.json()["item"]
+        assert item["name"] == "乐正绫"
+        assert "阿绫" in item["aliases"]
+        assert client.get(f"/api/characters/{a_ling['id']}").status_code == 404
+        assert (
+            client.post(
+                "/api/characters/merge",
+                json={"keep_id": ling["id"], "merge_ids": []},
+            ).status_code
+            == 422
+        )
+
+        assert client.delete(f"/api/characters/relations/{body['id']}").status_code == 204
+        assert client.delete(f"/api/characters/relations/{body['id']}").status_code == 404

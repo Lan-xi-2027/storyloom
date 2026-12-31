@@ -1,0 +1,5 @@
+ALTER TABLE characters ADD COLUMN age TEXT NOT NULL DEFAULT '';
+ALTER TABLE characters ADD COLUMN gender TEXT NOT NULL DEFAULT '';
+ALTER TABLE characters ADD COLUMN catchphrases TEXT NOT NULL DEFAULT '';
+
+PRAGMA user_version = 3;

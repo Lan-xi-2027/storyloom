@@ -18,7 +18,12 @@ class LLMProvider(ABC):
 
     @abstractmethod
     def chat(
-        self, messages: list[dict[str, str]], *, stream: bool = True
+        self,
+        messages: list[dict[str, str]],
+        *,
+        stream: bool = True,
+        max_tokens: int | None = None,
+        timeout: float | None = None,
     ) -> AsyncIterator[str] | Any:
         raise NotImplementedError
 

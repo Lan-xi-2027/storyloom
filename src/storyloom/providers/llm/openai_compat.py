@@ -47,12 +47,17 @@ class OpenAICompatibleProvider(LLMProvider):
     def _models_path(self) -> str:
         return models_endpoint_path(self.config.resolved_chat_path)
 
-    def _payload(self, messages: list[dict[str, str]], stream: bool) -> dict[str, Any]:
+    def _payload(
+        self,
+        messages: list[dict[str, str]],
+        stream: bool,
+        max_tokens: int | None = None,
+    ) -> dict[str, Any]:
         return {
             "model": self.config.model,
             "messages": messages,
             "stream": stream,
-            "max_tokens": self.config.max_tokens,
+            "max_tokens": max_tokens or self.config.max_tokens,
         }
 
     async def health(self) -> dict[str, Any]:
@@ -81,13 +86,21 @@ class OpenAICompatibleProvider(LLMProvider):
             raise exc if isinstance(exc, ProviderFailure) else map_network_error(exc) from exc
 
     async def chat(
-        self, messages: list[dict[str, str]], *, stream: bool = True
+        self,
+        messages: list[dict[str, str]],
+        *,
+        stream: bool = True,
+        max_tokens: int | None = None,
+        timeout: float | None = None,
     ) -> AsyncIterator[str] | str:
         if not stream:
             try:
                 async with self._client() as client:
+                    if timeout:
+                        client.timeout = httpx.Timeout(timeout)
                     response = await client.post(
-                        self.config.resolved_chat_path, json=self._payload(messages, False)
+                        self.config.resolved_chat_path,
+                        json=self._payload(messages, False, max_tokens),
                     )
                     check_response(response)
                     return str(response.json()["choices"][0]["message"]["content"])
@@ -96,30 +109,32 @@ class OpenAICompatibleProvider(LLMProvider):
 
         async def generate() -> AsyncIterator[str]:
             try:
-                async with (
-                    self._client() as client,
-                    client.stream(
-                        "POST", self.config.resolved_chat_path, json=self._payload(messages, True)
-                    ) as response,
-                ):
-                    check_response(response)
-                    async for line in response.aiter_lines():
-                        if not line.startswith("data:"):
-                            continue
-                        payload = line[5:].strip()
-                        if payload == "[DONE]":
-                            break
-                        if not payload:
-                            continue
-                        event = json.loads(payload)
-                        if event.get("error"):
-                            raise ProviderFailure("response")
-                        choices = event.get("choices") or []
-                        if choices:
-                            delta = choices[0].get("delta") or {}
-                            content = delta.get("content") or ""
-                            if content:
-                                yield str(content)
+                async with self._client() as client:
+                    if timeout:
+                        client.timeout = httpx.Timeout(timeout)
+                    async with client.stream(
+                        "POST",
+                        self.config.resolved_chat_path,
+                        json=self._payload(messages, True, max_tokens),
+                    ) as response:
+                        check_response(response)
+                        async for line in response.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            payload = line[5:].strip()
+                            if payload == "[DONE]":
+                                break
+                            if not payload:
+                                continue
+                            event = json.loads(payload)
+                            if event.get("error"):
+                                raise ProviderFailure("response")
+                            choices = event.get("choices") or []
+                            if choices:
+                                delta = choices[0].get("delta") or {}
+                                content = delta.get("content") or ""
+                                if content:
+                                    yield str(content)
             except Exception as exc:
                 raise exc if isinstance(exc, ProviderFailure) else map_network_error(exc) from exc
 

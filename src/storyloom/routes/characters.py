@@ -18,12 +18,15 @@ class CharacterInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     aliases: str = Field(default="", max_length=300)
     role: str = Field(default="", max_length=200)
+    age: str = Field(default="", max_length=100)
+    gender: str = Field(default="", max_length=100)
     summary: str = Field(default="", max_length=8000)
     appearance: str = Field(default="", max_length=8000)
     personality: str = Field(default="", max_length=8000)
     background: str = Field(default="", max_length=8000)
     relationships: str = Field(default="", max_length=8000)
     voice: str = Field(default="", max_length=4000)
+    catchphrases: str = Field(default="", max_length=4000)
     notes: str = Field(default="", max_length=4000)
     article_id: int | None = None
     source: str | None = Field(default=None, pattern="^(manual|ai)$")
@@ -35,12 +38,15 @@ class CharacterUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     aliases: str | None = Field(default=None, max_length=300)
     role: str | None = Field(default=None, max_length=200)
+    age: str | None = Field(default=None, max_length=100)
+    gender: str | None = Field(default=None, max_length=100)
     summary: str | None = Field(default=None, max_length=8000)
     appearance: str | None = Field(default=None, max_length=8000)
     personality: str | None = Field(default=None, max_length=8000)
     background: str | None = Field(default=None, max_length=8000)
     relationships: str | None = Field(default=None, max_length=8000)
     voice: str | None = Field(default=None, max_length=4000)
+    catchphrases: str | None = Field(default=None, max_length=4000)
     notes: str | None = Field(default=None, max_length=4000)
     article_id: int | None = None
     source: str | None = Field(default=None, pattern="^(manual|ai)$")
@@ -57,6 +63,35 @@ class ExtractBatchInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     article_ids: list[int] | None = None
+
+
+class RelationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: int
+    target_id: int
+    label: str = Field(min_length=1, max_length=60)
+    detail: str = Field(default="", max_length=500)
+
+
+class RelationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str | None = Field(default=None, min_length=1, max_length=60)
+    detail: str | None = Field(default=None, max_length=500)
+
+
+class OrganizeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    use_web: bool = True
+
+
+class MergeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    keep_id: int
+    merge_ids: list[int] = Field(default_factory=list)
 
 
 def service(request: Request) -> CharacterService:
@@ -121,6 +156,69 @@ async def extract_batch(payload: ExtractBatchInput, request: Request) -> dict:
     if missing:
         result["missing"] = missing
     return result
+
+
+@router.get("/network")
+def network(request: Request) -> dict:
+    return service(request).network()
+
+
+@router.get("/relations")
+def list_relations(request: Request) -> dict:
+    return {"items": service(request).list_relations()}
+
+
+@router.post("/relations", status_code=201)
+def create_relation(payload: RelationInput, request: Request) -> dict:
+    try:
+        return service(request).create_relation(payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/relations/extract")
+async def extract_relations(request: Request) -> dict:
+    provider = create_llm(request.app.state.config.llm)
+    try:
+        return await service(request).extract_relations(provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.patch("/relations/{relation_id}")
+def update_relation(relation_id: int, payload: RelationUpdate, request: Request) -> dict:
+    try:
+        relation = service(request).update_relation(
+            relation_id, payload.model_dump(exclude_none=True, exclude_unset=True)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not relation:
+        raise HTTPException(status_code=404, detail="Relationship not found.")
+    return relation
+
+
+@router.delete("/relations/{relation_id}", status_code=204)
+def delete_relation(relation_id: int, request: Request) -> None:
+    if not service(request).delete_relation(relation_id):
+        raise HTTPException(status_code=404, detail="Relationship not found.")
+
+
+@router.post("/organize")
+async def organize(payload: OrganizeInput, request: Request) -> dict:
+    provider = create_llm(request.app.state.config.llm)
+    try:
+        return await service(request).organize_characters(provider, use_web=payload.use_web)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/merge")
+def merge_characters(payload: MergeInput, request: Request) -> dict:
+    try:
+        return service(request).merge(payload.keep_id, payload.merge_ids)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/{character_id}")

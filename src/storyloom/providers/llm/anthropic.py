@@ -30,13 +30,18 @@ class AnthropicProvider(LLMProvider):
             headers["x-api-key"] = key
         return headers
 
-    def _payload(self, messages: list[dict[str, str]], stream: bool) -> dict[str, Any]:
+    def _payload(
+        self,
+        messages: list[dict[str, str]],
+        stream: bool,
+        max_tokens: int | None = None,
+    ) -> dict[str, Any]:
         system = "\n".join(m["content"] for m in messages if m["role"] == "system")
         user_messages = [m for m in messages if m["role"] != "system"]
         payload: dict[str, Any] = {
             "model": self.config.model,
             "messages": user_messages,
-            "max_tokens": self.config.max_tokens,
+            "max_tokens": max_tokens or self.config.max_tokens,
             "stream": stream,
         }
         if system:
@@ -71,17 +76,22 @@ class AnthropicProvider(LLMProvider):
             raise exc if isinstance(exc, ProviderFailure) else map_network_error(exc) from exc
 
     async def chat(
-        self, messages: list[dict[str, str]], *, stream: bool = True
+        self,
+        messages: list[dict[str, str]],
+        *,
+        stream: bool = True,
+        max_tokens: int | None = None,
+        timeout: float | None = None,
     ) -> AsyncIterator[str] | str:
         if not stream:
             try:
                 async with httpx.AsyncClient(
                     base_url=self.base_url,
                     headers=self._headers(),
-                    timeout=self.config.timeout_seconds,
+                    timeout=timeout or self.config.timeout_seconds,
                 ) as client:
                     response = await client.post(
-                        "/v1/messages", json=self._payload(messages, False)
+                        "/v1/messages", json=self._payload(messages, False, max_tokens)
                     )
                     check_response(response)
                     return "".join(
@@ -98,10 +108,10 @@ class AnthropicProvider(LLMProvider):
                     httpx.AsyncClient(
                         base_url=self.base_url,
                         headers=self._headers(),
-                        timeout=self.config.timeout_seconds,
+                        timeout=timeout or self.config.timeout_seconds,
                     ) as client,
                     client.stream(
-                        "POST", "/v1/messages", json=self._payload(messages, True)
+                        "POST", "/v1/messages", json=self._payload(messages, True, max_tokens)
                     ) as response,
                 ):
                     check_response(response)

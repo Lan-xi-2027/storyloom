@@ -184,8 +184,15 @@ def test_native_character_extraction_editing_and_writing_context(tmp_path, monke
         assert characters.name.get() == "Mara"
         characters.role.delete(0, "end")
         characters.role.insert(0, "Traveler")
+        characters.age.insert(0, "22")
+        characters.gender.insert(0, "女")
+        characters.fields["catchphrases"].insert("1.0", "……")
         characters.save()
-        assert app.runtime.characters.get(items[0]["id"])["role"] == "Traveler"
+        saved = app.runtime.characters.get(items[0]["id"])
+        assert saved["role"] == "Traveler"
+        assert saved["age"] == "22"
+        assert saved["gender"] == "女"
+        assert saved["catchphrases"] == "……"
 
         writing = app.pages["writing"]
         app.show_page("writing")
@@ -226,12 +233,12 @@ def test_native_batch_picker_buttons_visible_and_selection(tmp_path, monkeypatch
     pytest.importorskip("tkinter")
     import tkinter as tk
 
-    from storyloom.native.app import NativeApplication
+    from storyloom.native.app import NativeApplication, create_tk_root
 
     runtime = demo_native(tmp_path, monkeypatch)
     config = runtime.config
     runtime.close()
-    root = tk.Tk()
+    root = create_tk_root()
     root.tk.call("tk", "scaling", 2.0)
     app = None
     try:
@@ -447,16 +454,15 @@ def test_native_batch_article_import_feedback_and_limits(tmp_path, monkeypatch):
 def test_native_batch_import_button_stays_visible_at_150_percent_dpi(tmp_path, monkeypatch):
     """The article library actions must fit the narrow sidebar at high DPI."""
     pytest.importorskip("tkinter")
-    import tkinter as tk
 
-    from storyloom.native.app import NativeApplication
+    from storyloom.native.app import NativeApplication, create_tk_root
 
     runtime = demo_native(tmp_path, monkeypatch)
     config = runtime.config
     runtime.close()
     app = None
     try:
-        root = tk.Tk()
+        root = create_tk_root()
         root.tk.call("tk", "scaling", 192 / 72)
         root.focus_force = lambda: None
         app = NativeApplication(config, root=root)

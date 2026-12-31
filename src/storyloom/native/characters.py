@@ -15,9 +15,10 @@ TEXT_FIELDS = (
     "background",
     "relationships",
     "voice",
+    "catchphrases",
     "notes",
 )
-LINE_FIELDS = ("name", "aliases", "role")
+LINE_FIELDS = ("name", "aliases", "role", "age", "gender")
 
 
 class CharactersPage(Page):
@@ -42,6 +43,18 @@ class CharactersPage(Page):
             command=self.choose_articles,
         )
         self.extract_button.pack(side="right")
+
+        organize_bar = tk.Frame(self, background=COLORS["background"])
+        organize_bar.pack(fill="x", pady=(0, 14))
+        self.organize_button = ttk.Button(
+            organize_bar, text=self.t("relations.organize"), command=self.organize_characters
+        )
+        self.organize_button.pack(side="left")
+        self.allow_web = tk.BooleanVar(value=True)
+        self.web_check = ttk.Checkbutton(
+            organize_bar, text=self.t("relations.useWeb"), variable=self.allow_web
+        )
+        self.web_check.pack(side="left", padx=(10, 0))
 
         panes = ttk.Panedwindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
@@ -86,13 +99,16 @@ class CharactersPage(Page):
         self.name = self._line(lines, "characters.name")
         self.aliases = self._line(lines, "characters.aliases")
         self.role = self._line(lines, "characters.role")
-        self._text_into(basics, "characters.summary", "summary", height=4)
+        self.age = self._line(lines, "characters.age")
+        self.gender = self._line(lines, "characters.gender")
+        self._text_into(basics, "characters.summary", "summary", height=3)
         self._text_into(basics, "characters.voice", "voice", height=2)
-        self._text_into(look, "characters.appearance", "appearance", height=7)
-        self._text_into(look, "characters.personality", "personality", height=7)
-        self._text_into(story, "characters.background", "background", height=5)
-        self._text_into(story, "characters.relationships", "relationships", height=4)
-        self._text_into(story, "characters.notes", "notes", height=3)
+        self._text_into(basics, "characters.catchphrases", "catchphrases", height=2)
+        self._text_into(look, "characters.appearance", "appearance", height=6)
+        self._text_into(look, "characters.personality", "personality", height=6)
+        self._text_into(story, "characters.background", "background", height=4)
+        self._text_into(story, "characters.relationships", "relationships", height=3)
+        self._text_into(story, "characters.notes", "notes", height=2)
         self.refresh_list()
 
     def _line(self, parent: tk.Frame, key: str) -> ttk.Entry:
@@ -139,30 +155,24 @@ class CharactersPage(Page):
 
     def load(self, character: dict[str, Any]) -> None:
         self.current = character
-        self.name.delete(0, "end")
-        self.name.insert(0, character.get("name", ""))
-        self.aliases.delete(0, "end")
-        self.aliases.insert(0, character.get("aliases", ""))
-        self.role.delete(0, "end")
-        self.role.insert(0, character.get("role", ""))
+        for field in LINE_FIELDS:
+            entry = getattr(self, field)
+            entry.delete(0, "end")
+            entry.insert(0, character.get(field, "") or "")
         for field in TEXT_FIELDS:
             set_text(self.fields[field], character.get(field, "") or "")
 
     def clear_form(self) -> None:
         self.current = None
         self.tree.selection_remove(self.tree.selection())
-        for entry in (self.name, self.aliases, self.role):
-            entry.delete(0, "end")
+        for field in LINE_FIELDS:
+            getattr(self, field).delete(0, "end")
         for field in TEXT_FIELDS:
             set_text(self.fields[field], "")
         self.name.focus_set()
 
     def candidate(self) -> dict[str, Any]:
-        data = {
-            "name": self.name.get().strip(),
-            "aliases": self.aliases.get().strip(),
-            "role": self.role.get().strip(),
-        }
+        data = {field: getattr(self, field).get().strip() for field in LINE_FIELDS}
         for field in TEXT_FIELDS:
             data[field] = get_text(self.fields[field]).strip()
         return data
@@ -184,6 +194,7 @@ class CharactersPage(Page):
             self.load(result)
             self.refresh_list(result["id"])
             self._notify_writing()
+            self._notify_relations()
             self.app.set_status(self.t("characters.saved"))
 
     def delete(self) -> None:
@@ -198,12 +209,81 @@ class CharactersPage(Page):
         self.clear_form()
         self.refresh_list()
         self._notify_writing()
+        self._notify_relations()
         self.app.set_status(self.t("characters.deleted"))
 
     def _notify_writing(self) -> None:
         writing = self.app.pages.get("writing")
         if writing is not None:
             writing.refresh_characters()
+
+    def _notify_relations(self) -> None:
+        relations = self.app.pages.get("relations")
+        if relations is not None:
+            relations.refresh()
+
+    def organize_characters(self) -> None:
+        self.organize_button.state(["disabled"])
+        use_web = bool(self.allow_web.get())
+
+        def work() -> dict[str, Any]:
+            return self.runtime.organize_characters(use_web=use_web)
+
+        def done(result: dict[str, Any]) -> None:
+            self.organize_button.state(["!disabled"])
+            self.apply_organize(result)
+
+        self.run_background(work, done)
+
+    def apply_organize(self, result: dict[str, Any]) -> int:
+        groups = list(result.get("groups") or [])
+        if not groups:
+            messagebox.showinfo(
+                self.t("relations.organizeTitle"),
+                self.t("relations.organizeNone"),
+                parent=self,
+            )
+            return 0
+        details = "\n".join(
+            self.t("relations.organizeDetail").format(
+                keep=str(group.get("keep_name") or ""),
+                merge="\u3001".join(str(name) for name in (group.get("merge_names") or [])),
+                reason=str(group.get("reason") or "").strip(),
+            )
+            for group in groups
+        )
+        if not messagebox.askyesno(
+            self.t("relations.organizeTitle"),
+            self.t("relations.organizeConfirm").format(count=len(groups), details=details),
+            parent=self,
+        ):
+            return 0
+        merged_groups = 0
+        removed = 0
+        for group in groups:
+            try:
+                merged = self.runtime.merge_characters(
+                    int(group["keep_id"]),
+                    [int(value) for value in (group.get("merge_ids") or [])],
+                )
+            except ValueError as exc:
+                self.app.show_error(str(exc))
+                break
+            merged_groups += 1
+            removed += len(merged.get("merged_ids") or [])
+        self.refresh_list()
+        if self.current:
+            updated = self.runtime.characters.get(self.current["id"])
+            if updated:
+                self.load(updated)
+            else:
+                self.clear_form()
+        self._notify_writing()
+        self._notify_relations()
+        self.app.set_status(
+            self.t("relations.organizeMerged").format(groups=merged_groups, removed=removed)
+        )
+        return removed
 
     def choose_articles(self) -> None:
         articles = self.runtime.articles.list()

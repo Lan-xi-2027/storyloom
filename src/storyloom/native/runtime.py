@@ -106,6 +106,32 @@ class NativeRuntime:
             result["missing"] = missing
         return result
 
+    def characters_network(self) -> dict[str, Any]:
+        return self.characters.network()
+
+    def create_character_relation(self, data: dict[str, Any]) -> dict[str, Any]:
+        return self.characters.create_relation(data)
+
+    def update_character_relation(self, relation_id: int, data: dict[str, Any]) -> dict[str, Any]:
+        result = self.characters.update_relation(relation_id, data)
+        if result is None:
+            raise ValueError("Relationship not found.")
+        return result
+
+    def delete_character_relation(self, relation_id: int) -> bool:
+        return self.characters.delete_relation(relation_id)
+
+    def extract_relations(self) -> dict[str, Any]:
+        provider = create_llm(self.config.llm)
+        return self.run_async(self.characters.extract_relations(provider))
+
+    def organize_characters(self, use_web: bool = True) -> dict[str, Any]:
+        provider = create_llm(self.config.llm)
+        return self.run_async(self.characters.organize_characters(provider, use_web=use_web))
+
+    def merge_characters(self, keep_id: int, merge_ids: list[int]) -> dict[str, Any]:
+        return self.characters.merge(keep_id, merge_ids)
+
     def fetch_models(self, config: LLMConfig | None = None) -> list[str]:
         return self.run_async(fetch_provider_models(config or self.config.llm))
 

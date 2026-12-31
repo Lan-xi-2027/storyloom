@@ -9,6 +9,7 @@ const TEXT_FIELDS = [
   'background',
   'relationships',
   'voice',
+  'catchphrases',
   'notes',
 ];
 
@@ -39,6 +40,10 @@ export async function charactersPage() {
         <button id="characters-extract" class="primary">${t('characters.extract')}</button>
         <button id="characters-new">${t('characters.new')}</button>
       </div>
+      <div class="characters-organize">
+        <button id="characters-organize">${t('relations.organize')}</button>
+        <label class="inline-check"><input type="checkbox" id="characters-use-web" checked> ${t('relations.useWeb')}</label>
+      </div>
       <p class="muted">${t('characters.extractHint')}</p>
     </div>
     <div class="characters-layout">
@@ -51,6 +56,8 @@ export async function charactersPage() {
           ${field('characters.name', '<input id="character-name" required maxlength="120">')}
           ${field('characters.aliases', '<input id="character-aliases" maxlength="300">')}
           ${field('characters.role', '<input id="character-role" maxlength="200">')}
+          ${field('characters.age', '<input id="character-age" maxlength="100">')}
+          ${field('characters.gender', '<input id="character-gender" maxlength="100">')}
           ${TEXT_FIELDS.map(key => field(`characters.${key}`, `<textarea id="character-${key}" class="short"></textarea>`)).join('')}
           <div class="actions">
             <button type="submit" class="primary">${t('common.save')}</button>
@@ -64,6 +71,8 @@ export async function charactersPage() {
   const search = document.querySelector('#characters-search');
   const deleteButton = document.querySelector('#character-delete');
   const extractButton = document.querySelector('#characters-extract');
+  const organizeButton = document.querySelector('#characters-organize');
+  const useWebCheckbox = document.querySelector('#characters-use-web');
   const allCheckbox = document.querySelector('#characters-all');
   const articlesBox = document.querySelector('#characters-articles');
 
@@ -103,6 +112,8 @@ export async function charactersPage() {
     document.querySelector('#character-name').value = character.name || '';
     document.querySelector('#character-aliases').value = character.aliases || '';
     document.querySelector('#character-role').value = character.role || '';
+    document.querySelector('#character-age').value = character.age || '';
+    document.querySelector('#character-gender').value = character.gender || '';
     for (const key of TEXT_FIELDS) {
       document.querySelector(`#character-${key}`).value = character[key] || '';
     }
@@ -143,6 +154,8 @@ export async function charactersPage() {
       name: document.querySelector('#character-name').value.trim(),
       aliases: document.querySelector('#character-aliases').value.trim(),
       role: document.querySelector('#character-role').value.trim(),
+      age: document.querySelector('#character-age').value.trim(),
+      gender: document.querySelector('#character-gender').value.trim(),
     };
     for (const key of TEXT_FIELDS) {
       payload[key] = document.querySelector(`#character-${key}`).value.trim();
@@ -204,6 +217,52 @@ export async function charactersPage() {
       notify(error.message, true);
     } finally {
       extractButton.disabled = false;
+    }
+  });
+
+  organizeButton.addEventListener('click', async () => {
+    organizeButton.disabled = true;
+    try {
+      const result = await api('/api/characters/organize', {
+        method: 'POST',
+        body: JSON.stringify({ use_web: useWebCheckbox.checked }),
+      });
+      const groups = result.groups || [];
+      if (!groups.length) {
+        notify(t('relations.organizeNone'));
+        return;
+      }
+      const details = groups.map(group => t('relations.organizeDetail', {
+        keep: group.keep_name || '',
+        merge: (group.merge_names || []).join('、'),
+        reason: group.reason || '',
+      })).join('\n');
+      if (!confirm(t('relations.organizeConfirm', { count: groups.length, details }))) return;
+      let mergedGroups = 0;
+      let removed = 0;
+      for (const group of groups) {
+        try {
+          const merged = await api('/api/characters/merge', {
+            method: 'POST',
+            body: JSON.stringify({ keep_id: group.keep_id, merge_ids: group.merge_ids || [] }),
+          });
+          mergedGroups += 1;
+          removed += (merged.merged_ids || []).length;
+          if (selectedId !== null && (group.merge_ids || []).includes(selectedId)) {
+            selectedId = group.keep_id;
+          }
+        } catch (error) {
+          notify(error.message, true);
+          await reload().catch(() => {});
+          return;
+        }
+      }
+      await reload();
+      notify(t('relations.organizeMerged', { groups: mergedGroups, removed }));
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      organizeButton.disabled = false;
     }
   });
 

@@ -94,6 +94,34 @@ def demo_business_flow(data_dir: Path) -> None:
         )
         assert result["image_ids"]
         assert runtime.restore_backup(runtime.export_backup())["ok"]
+
+        batch = runtime.extract_characters_batch(None)
+        assert batch["articles_total"] == 1
+        assert {item["name"] for item in batch["items"]} == {"Mara", "The Porter"}
+        relations = runtime.extract_relations()
+        assert relations["added"] == 1
+        network = runtime.characters_network()
+        assert len(network["nodes"]) == 2
+        assert len(network["edges"]) == 1
+        manual = runtime.create_character_relation(
+            {
+                "source_id": network["edges"][0]["source_id"],
+                "target_id": network["edges"][0]["target_id"],
+                "label": "manual check",
+                "detail": "added by the smoke test",
+            }
+        )
+        assert runtime.update_character_relation(manual["id"], {"label": "manual"})["label"]
+        assert runtime.delete_character_relation(manual["id"]) is True
+        alias = runtime.characters.create({"name": "阿绫", "role": "duplicate"})
+        keeper = runtime.characters.create(
+            {"name": "乐正绫", "aliases": "阿绫", "role": "canonical"}
+        )
+        assert runtime.organize_characters(use_web=False)["groups"] == []
+        merged = runtime.merge_characters(keeper["id"], [alias["id"]])
+        assert merged["item"]["name"] == "乐正绫"
+        assert "阿绫" in merged["item"]["aliases"]
+        assert runtime.characters.get(alias["id"]) is None
     finally:
         runtime.close()
 

@@ -4,7 +4,7 @@
 
 [English](README.md) · MIT 许可证 · Python 3.10+ · FastAPI + SQLite + 原生 HTML/CSS/JS
 
-> v0.4.3 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
+> v0.5.0 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
 
 <!-- 发布前可替换为不含个人文章、路径或密钥的截图/GIF。 -->
 ![截图占位](docs/screenshot-placeholder.svg)
@@ -13,7 +13,9 @@
 
 - 文章库：新建、搜索、阅读、编辑、章节管理；支持粘贴文本、Markdown、TXT、DOCX/DOCM 的单篇与批量导入，无需额外安装依赖。
 - AI 写作：通过 OpenAI 兼容或 Anthropic 接口续写/改写，SSE 流式输出，可随时中断；可多选角色档案或用 `@名字` 在写作时引用。
-- 角色档案：用已配置的模型从一篇文章、多篇勾选文章或全部文章里批量提取角色（外貌、性格、背景、关系、说话风格等），可手动编辑；写作页一键带入提示。
+- 角色档案：用已配置的模型从一篇文章、多篇勾选文章或全部文章里批量提取详细角色档案（年龄、性别、外貌、性格、背景、关系、常用语、说话风格等），可手动编辑；写作页一键带入提示。
+- 关系网：桌面版与 Web 版新增「关系网」页，用可交互的图形展示角色之间带标签的关系，可手动添加/修改/删除，也可让 AI 根据角色档案识别关系（AI 关系会整体刷新，手动关系保留）。
+- AI 整理角色：一键让 AI 审查全部角色档案并给出重复/别名合并建议（例如阿绫 → 乐正绫、天依 → 洛天依），先展示每组理由再由你确认；明确区分乐正绫与洛天依、蓝晞/蓝晓/蓝汐等不同人物，允许联网查询简单的角色昵称资料（可关闭）。
 - 模型快捷接入（桌面版）：本地（Ollama、LM Studio、llama.cpp）与商用（OpenAI、DeepSeek、Moonshot、OpenRouter、硅基流动、阿里百炼、智谱 GLM、Anthropic）预设，一键拉取模型列表，Windows 上 DPAPI 加密保存 API Key。
 - 提示词工坊：一次生成多个镜头，严格 JSON 校验，解析失败自动修复重试一次。
 - 三联编辑：正面、负面、风格独立编辑；保留 `(tag:1.2)` 权重、标签去重，超长仅警告不截断。
@@ -28,7 +30,7 @@
 
 ### Windows 桌面软件（无需 Python）
 
-1. 下载并解压 [`StoryLoom-0.4.3-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.4.3/StoryLoom-0.4.3-windows-x64-portable.zip)。
+1. 下载并解压 [`StoryLoom-0.5.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.5.0/StoryLoom-0.5.0-windows-x64-portable.zip)。
 2. 双击 `StoryLoom.exe`，整个 `StoryLoom` 文件夹需要一起保留。
 3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或选择服务预设、拉取模型列表、填写并保存一次 API Key。
 

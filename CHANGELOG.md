@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
+### Added
+
+- **Relationship network.** A new "Relationship network" page in the desktop app and web app renders the cast as an interactive graph of labeled relationships. Add, edit or delete relationships by hand, and let AI map relationships from the stored character profiles; AI-generated edges are refreshed on each run while manual edges are kept. API: `GET /api/characters/network`, `GET/POST /api/characters/relations`, `PATCH/DELETE /api/characters/relations/{id}`, `POST /api/characters/relations/extract`.
+- **AI organize characters.** A new "AI merge characters" action reviews the whole roster and proposes merge groups for duplicate profiles (for example 阿绫 into 乐正绫 and 天依 into 洛天依), with a reason for each group. The proposal is shown for confirmation before anything is applied (`POST /api/characters/organize`, then `POST /api/characters/merge`).
+- **Safe alias merging.** Prompts explicitly forbid merging different people whose names look similar: 乐正绫 (nickname 阿绫) and 洛天依 (nickname 天依) stay two people, and names that differ by one character (蓝晞, 蓝晓, 蓝汐) stay separate unless the profiles say otherwise. Merging folds alias lists, fills blank fields from duplicates, and remaps relationship edges.
+- **Optional nickname lookup.** While organizing characters, the model may request a few web searches for simple nickname/alias facts (360 search with a Bing fallback); only character names are searched, snippets are treated as untrusted evidence, and the lookup can be turned off with one checkbox.
+- **Alias-aware extraction merge.** Extracted profiles now merge by name, alias or nickname (for example 阿绫 into 乐正绫), prefer the fuller formal name, and never merge profiles just because they share a generic alias such as 姐 or 妹妹.
+
+### Changed
+
+- Database schema version 4 adds the `character_relations` table.
+- Demo mode returns deterministic relationship data so the network and organize flows can be tried offline.
+
+## [0.4.4] - 2026-12-31
+
+### Added
+
+- Character profiles now record basic details and speech details: `age`, `gender`, and `catchphrases`. The desktop and web character editors show and save the new fields, and extracted profiles fill them in from the article.
+- The extraction prompt now asks for detailed dossiers (personality, appearance, background, relationships, speech style, catchphrases) backed by concrete facts from the text, written in the story's language.
+
+### Changed
+
+- Batch character-profile generation extracts up to four articles concurrently and reports progress as each article finishes, so a large batch reads much faster.
+- Character extraction requests a larger completion budget (8192 tokens) and a longer timeout, avoiding truncated JSON on detailed multi-character articles.
+- The character database schema migrates to version 3, adding the `age`, `gender`, and `catchphrases` columns.
+
+### Fixed
+
+- Character extraction no longer limits every field to two sentences. Fields that the text implies (for example age) can be filled with a clearly marked inference instead of being left blank.
+
 ## [0.4.3] - 2026-12-31
 
 ### Fixed

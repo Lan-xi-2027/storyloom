@@ -60,25 +60,63 @@ def demo_characters() -> dict:
                 "name": "Mara",
                 "aliases": "",
                 "role": "Traveler waiting for the last train",
+                "age": "",
+                "gender": "",
                 "summary": "A young traveler on the empty Bellweather platform, carrying an unsigned letter.",
                 "appearance": "",
                 "personality": "Quiet, observant, and hesitant about leaving.",
                 "background": "She holds an unsigned letter and waits for a train that was reported cancelled.",
                 "relationships": "",
                 "voice": "",
+                "catchphrases": "",
                 "notes": "Generic offline demo character.",
             },
             {
                 "name": "The Porter",
                 "aliases": "porter",
                 "role": "Station porter",
+                "age": "",
+                "gender": "",
                 "summary": "A porter who wheels a cart past the locked ticket office and warns Mara about the train.",
                 "appearance": "",
                 "personality": "",
                 "background": "",
                 "relationships": "",
                 "voice": "",
+                "catchphrases": "",
                 "notes": "Generic offline demo character.",
             },
         ]
     }
+
+
+def demo_relations(prompt: str) -> dict:
+    """Deterministic relationship edges for the demo roster (ids parsed from the prompt)."""
+    import re
+
+    entries = re.findall(r"id=(\d+)[^\n]*?name=([^\n|]+)", prompt)
+    names = {name.strip(): int(character_id) for character_id, name in entries}
+    if "Mara" in names and "The Porter" in names:
+        return {
+            "relations": [
+                {
+                    "source_id": names["Mara"],
+                    "target_id": names["The Porter"],
+                    "label": "asked about the last train",
+                    "detail": "Mara asks The Porter about the cancelled last train.",
+                }
+            ]
+        }
+    ids = [int(character_id) for character_id, _ in entries]
+    if len(ids) >= 2:
+        return {
+            "relations": [
+                {
+                    "source_id": ids[0],
+                    "target_id": ids[1],
+                    "label": "acquaintance",
+                    "detail": "They appear together in the story.",
+                }
+            ]
+        }
+    return {"relations": []}

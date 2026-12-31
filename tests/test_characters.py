@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import types
 
 import pytest
 
@@ -11,6 +12,9 @@ from storyloom.db import Database
 from storyloom.providers.llm.demo import DemoLLMProvider
 from storyloom.services.characters import (
     CHARACTER_SCHEMA,
+    EXTRACTION_CONCURRENCY,
+    EXTRACTION_MAX_TOKENS,
+    EXTRACTION_TIMEOUT_SECONDS,
     CharacterService,
     character_context,
     characters_messages,
@@ -35,10 +39,13 @@ def test_migration_creates_characters_table(tmp_path):
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(characters)")}
     finally:
         connection.close()
-    assert version == 2
+    assert version == 4
     assert "characters" in tables
+    assert "character_relations" in tables
+    assert {"age", "gender", "catchphrases"}.issubset(columns)
     assert service.count() == 0
     assert service.list() == []
 
@@ -216,6 +223,10 @@ def test_characters_messages_and_demo_extraction():
     combined = "\n".join(message["content"] for message in messages)
     assert '"characters"' in combined
     assert '"aliases"' in combined
+    for field in ("age", "gender", "catchphrases", "personality", "background", "voice"):
+        assert f'"{field}"' in combined
+    assert "at most two sentences" not in combined.lower()
+    assert "detailed" in combined.lower()
     assert "strict json" not in combined.lower()
     with pytest.raises(ValueError):
         characters_messages("   ")
@@ -259,6 +270,9 @@ def test_extract_characters_repairs_fenced_json_and_coerces_fields():
                         "name": " Alice ",
                         "aliases": ["Al", "A"],
                         "role": None,
+                        "age": " 22 ",
+                        "gender": "female",
+                        "catchphrases": ["Hi", "Bye"],
                         "summary": "S" * 9000,
                         "extra": "ignored",
                     },
@@ -274,6 +288,9 @@ def test_extract_characters_repairs_fenced_json_and_coerces_fields():
     assert characters[0]["name"] == "Alice"
     assert characters[0]["aliases"] == "Al, A"
     assert characters[0]["role"] == ""
+    assert characters[0]["age"] == "22"
+    assert characters[0]["gender"] == "female"
+    assert characters[0]["catchphrases"] == "Hi, Bye"
     assert len(characters[0]["summary"]) == 8000
     assert "extra" not in characters[0]
 
@@ -340,8 +357,95 @@ def test_extract_articles_processes_each_and_isolates_failures(tmp_path):
     assert [item["name"] for item in result["items"]] == ["Mara", "The Porter"]
     assert [entry["title"] for entry in result["articles"]] == ["One", "Two", "Empty"]
     assert result["articles"][2]["error"]
-    assert progress == [(1, 3, "One"), (2, 3, "Two"), (3, 3, "Empty")]
+    assert [entry[0] for entry in progress] == [1, 2, 3]
+    assert {entry[2] for entry in progress} == {"One", "Two", "Empty"}
     assert service.count() == 2
+
+
+def test_character_service_persists_detail_fields(tmp_path):
+    _database, service = make_service(tmp_path)
+    created = service.create(
+        {
+            "name": "蓝晞",
+            "age": "22岁",
+            "gender": "女",
+            "personality": "温柔、可靠。遇事冷静。对朋友非常照顾。",
+            "catchphrases": "「别慌。交给我。」",
+        }
+    )
+    assert created["age"] == "22岁"
+    assert created["gender"] == "女"
+    assert created["catchphrases"] == "「别慌。交给我。」"
+    assert "Personality:" in character_context([created])
+    assert "Catchphrases:" in character_context([created])
+    updated = service.update(created["id"], {"age": "23岁", "catchphrases": "“走了。”"})
+    assert updated["age"] == "23岁"
+    assert updated["catchphrases"] == "“走了。”"
+    with pytest.raises(ValueError, match="age"):
+        service.update(created["id"], {"age": "A" * 101})
+
+
+def test_extract_characters_requests_larger_output_budget():
+    seen: dict[str, object] = {}
+
+    class BudgetProvider:
+        config = types.SimpleNamespace(max_tokens=4096, timeout_seconds=120)
+
+        async def chat(self, messages, *, stream=True, max_tokens=None, timeout=None):
+            seen["max_tokens"] = max_tokens
+            seen["timeout"] = timeout
+            return '{"characters": [{"name": "Alice", "age": "22", "catchphrases": "Hi"}]}'
+
+    characters = asyncio.run(extract_characters(BudgetProvider(), "Alice walks."))
+    assert seen == {
+        "max_tokens": EXTRACTION_MAX_TOKENS,
+        "timeout": EXTRACTION_TIMEOUT_SECONDS,
+    }
+    assert characters[0]["age"] == "22"
+    assert characters[0]["catchphrases"] == "Hi"
+
+
+def test_extract_articles_runs_concurrently_and_keeps_order(tmp_path):
+    database, service = make_service(tmp_path)
+    rows = [("One", "Alice"), ("Two", "Bob"), ("Three", "Carol")]
+    articles: list[dict[str, object]] = []
+    for title, name in rows:
+        content = f"CHAR:{name}"
+        article_id = database.execute(
+            "INSERT INTO articles(title, content, format, created_at, updated_at) "
+            "VALUES (?, ?, 'markdown', 'now', 'now')",
+            (title, content),
+        )
+        articles.append({"id": article_id, "title": title, "content": content})
+
+    class SlowProvider:
+        def __init__(self):
+            self.active = 0
+            self.peak = 0
+
+        async def chat(self, messages, *, stream=True):
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            await asyncio.sleep(0.05)
+            self.active -= 1
+            name = messages[-1]["content"].split("CHAR:")[-1].split()[0]
+            return json.dumps({"characters": [{"name": name}]})
+
+    provider = SlowProvider()
+    progress: list[tuple[int, int, str]] = []
+    result = asyncio.run(
+        service.extract_articles(
+            provider,
+            articles,
+            lambda done, total, outcome: progress.append((done, total, outcome["title"])),
+        )
+    )
+    assert 2 <= provider.peak <= EXTRACTION_CONCURRENCY
+    assert [entry["title"] for entry in result["articles"]] == ["One", "Two", "Three"]
+    assert [entry[0] for entry in progress] == [1, 2, 3]
+    assert {entry[2] for entry in progress} == {"One", "Two", "Three"}
+    assert result["articles_failed"] == 0
+    assert [item["name"] for item in result["items"]] == ["Alice", "Bob", "Carol"]
 
 
 def test_demo_provider_branches_remain_separate():

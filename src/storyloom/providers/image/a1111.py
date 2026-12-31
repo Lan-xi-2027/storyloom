@@ -12,7 +12,7 @@ from storyloom.providers.errors import ProviderFailure, check_response, map_netw
 
 
 def txt2img_payload(config: ImageConfig, request: dict[str, Any]) -> dict[str, Any]:
-    return {
+    payload = {
         "prompt": request["positive"],
         "negative_prompt": request.get("negative", ""),
         "seed": request.get("seed", -1),
@@ -23,6 +23,10 @@ def txt2img_payload(config: ImageConfig, request: dict[str, Any]) -> dict[str, A
         "sampler_name": request.get("sampler", config.sampler),
         "batch_size": 1,
     }
+    checkpoint = str(request.get("model") or config.model or "").strip()
+    if checkpoint:
+        payload["override_settings"] = {"sd_model_checkpoint": checkpoint}
+    return payload
 
 
 class A1111Provider(ImageProvider):
@@ -37,13 +41,23 @@ class A1111Provider(ImageProvider):
 
     async def health(self) -> dict[str, Any]:
         try:
-            async with self._client() as client:
+            async with httpx.AsyncClient(
+                base_url=self.config.base_url.rstrip("/"),
+                timeout=httpx.Timeout(min(self.config.timeout_seconds, 15)),
+            ) as client:
                 response = await client.get("/sdapi/v1/options")
                 check_response(response)
-            return {"ok": True, "provider": "a1111"}
+                data = response.json()
+            model = data.get("sd_model_checkpoint", "") if isinstance(data, dict) else ""
+            return {"ok": True, "provider": "a1111", "model": model}
         except Exception as exc:
             failure = exc if isinstance(exc, ProviderFailure) else map_network_error(exc)
-            return {"ok": False, "kind": failure.kind, "status": failure.status}
+            return {
+                "ok": False,
+                "kind": failure.kind,
+                "status": failure.status,
+                "detail": failure.detail,
+            }
 
     async def generate(self, request: dict[str, Any]) -> list[dict[str, Any]]:
         try:

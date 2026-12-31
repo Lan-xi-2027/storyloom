@@ -22,12 +22,18 @@ timeout_seconds = 120
 max_tokens = 4096
 
 [image]
-provider = "none" # none | comfyui | a1111 | demo
-base_url = "" # Required for ComfyUI/A1111, for example http://127.0.0.1:8188.
+provider = "none" # none | comfyui | a1111 | openai | demo
+# When provider is "none", a running local ComfyUI (127.0.0.1:8188) or
+# A1111 (127.0.0.1:7860) is detected and used automatically. Set false to
+# keep image generation off even when a local service is running.
+auto_detect = true
+base_url = "" # Required for ComfyUI/A1111/OpenAI-compatible, for example http://127.0.0.1:8188.
 api_prefix = "" # ComfyUI only: set "api" if the server exposes endpoints under /api.
-workflow = "presets/workflows/sdxl_txt2img.json" # ComfyUI API-format JSON, not UI-format JSON.
-# Each binding is NODE_ID.INPUT_NAME. Replace these when using your own workflow.
-bindings = { positive = "6.text", negative = "7.text", seed = "3.seed", width = "5.width", height = "5.height" }
+workflow = "presets/workflows/sdxl_txt2img.json" # ComfyUI: API-format JSON or UI-format JSON (nodes/links) both work.
+# Leave bindings empty to auto-detect prompt/negative/seed/size nodes from any workflow.
+# Explicit entries use NODE_ID.INPUT_NAME and override the detected ones, e.g. { positive = "6.text" }.
+bindings = {}
+model = "" # Optional checkpoint/model override. ComfyUI ckpt_name, A1111 sd_model_checkpoint, OpenAI-compatible model.
 timeout_seconds = 300
 steps = 25 # A1111 txt2img defaults.
 cfg = 7.0

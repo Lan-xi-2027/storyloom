@@ -152,7 +152,7 @@ class SettingsPage(Page):
             row=0, column=0, sticky="w", padx=(0, 12), pady=5
         )
         self.image_provider = ttk.Combobox(
-            grid, state="readonly", values=["none", "comfyui", "a1111", "demo"]
+            grid, state="readonly", values=["none", "comfyui", "a1111", "openai", "demo"]
         )
         self.image_provider.set(current.image.provider)
         self.image_provider.grid(row=0, column=1, sticky="ew", pady=5)
@@ -162,6 +162,36 @@ class SettingsPage(Page):
         self.image_url = ttk.Entry(grid)
         self.image_url.insert(0, current.image.base_url)
         self.image_url.grid(row=1, column=1, sticky="ew", pady=5)
+        ttk.Label(grid, text=self.t("settings.imageWorkflow"), style="CardLabel.TLabel").grid(
+            row=2, column=0, sticky="w", padx=(0, 12), pady=5
+        )
+        workflow_row = tk.Frame(grid, background=COLORS["surface"])
+        workflow_row.grid(row=2, column=1, sticky="ew", pady=5)
+        self.image_workflow = ttk.Entry(workflow_row)
+        self.image_workflow.insert(0, current.image.workflow)
+        self.image_workflow.pack(side="left", fill="x", expand=True)
+        ttk.Button(workflow_row, text=self.t("settings.browse"), command=self.pick_workflow).pack(
+            side="left", padx=(8, 0)
+        )
+        ttk.Label(grid, text=self.t("settings.imageModel"), style="CardLabel.TLabel").grid(
+            row=3, column=0, sticky="w", padx=(0, 12), pady=5
+        )
+        self.image_model = ttk.Entry(grid)
+        self.image_model.insert(0, current.image.model)
+        self.image_model.grid(row=3, column=1, sticky="ew", pady=5)
+        self.image_auto = tk.BooleanVar(value=current.image.auto_detect)
+        ttk.Checkbutton(
+            grid,
+            text=self.t("settings.imageAuto"),
+            variable=self.image_auto,
+            style="Card.TCheckbutton",
+        ).grid(row=4, column=0, columnspan=2, sticky="w", pady=5)
+        ttk.Label(
+            body, text=self.t("settings.imageHint"), style="CardMuted.TLabel", wraplength=900
+        ).pack(anchor="w", pady=(6, 0))
+        ttk.Button(body, text=self.t("settings.testImage"), command=self.test_image).pack(
+            anchor="w", pady=(8, 0)
+        )
 
     def _build_interface_section(self, body: tk.Frame, current: StoryConfig) -> None:
         section_title(body, self.t("settings.interfaceSection")).pack(anchor="w", pady=(0, 10))
@@ -251,7 +281,13 @@ class SettingsPage(Page):
             }
         )
         raw["image"].update(
-            {"provider": self.image_provider.get(), "base_url": self.image_url.get().strip()}
+            {
+                "provider": self.image_provider.get(),
+                "auto_detect": bool(self.image_auto.get()),
+                "base_url": self.image_url.get().strip(),
+                "workflow": self.image_workflow.get().strip() or current.image.workflow,
+                "model": self.image_model.get().strip(),
+            }
         )
         raw["configured"] = True
         config = StoryConfig.model_validate(raw)
@@ -277,6 +313,53 @@ class SettingsPage(Page):
             if models and not self.model.get().strip():
                 self.model.set(models[0])
             self.app.set_status(self.t("settings.modelsFetched").format(count=len(models)))
+
+        self.run_background(work, done)
+
+    def pick_workflow(self) -> None:
+        filename = filedialog.askopenfilename(
+            parent=self,
+            title=self.t("settings.imageWorkflow"),
+            filetypes=[("ComfyUI workflow JSON", "*.json"), ("All files", "*.*")],
+        )
+        if filename:
+            self.image_workflow.delete(0, "end")
+            self.image_workflow.insert(0, filename)
+
+    def test_image(self) -> None:
+        try:
+            config = self.candidate()
+        except ValueError as exc:
+            self.app.show_error(str(exc))
+            return
+        from storyloom.native.runtime import NativeRuntime
+
+        def work() -> dict[str, Any]:
+            probe = NativeRuntime.__new__(NativeRuntime)
+            probe.config = config
+            result = probe.test_image()
+            return {
+                "result": result,
+                "provider": probe.config.image.provider,
+                "base_url": probe.config.image.base_url,
+            }
+
+        def done(outcome: dict[str, Any]) -> None:
+            provider = outcome["provider"]
+            if self.image_provider.get() == "none" and provider != "none":
+                self.image_provider.set(provider)
+                self.image_url.delete(0, "end")
+                self.image_url.insert(0, outcome["base_url"])
+                self.app.set_status(self.t("settings.imageDetected").format(provider=provider))
+            result = outcome["result"]
+            if not result.get("ok"):
+                self.app.show_error(
+                    f"{result.get('kind', 'image')} {result.get('detail') or ''}".strip()
+                )
+            else:
+                messagebox.showinfo(
+                    self.t("settings.testImage"), self.t("settings.imageOk"), parent=self
+                )
 
         self.run_background(work, done)
 

@@ -103,23 +103,31 @@ class LLMConfig(BaseModel):
 class ImageConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    provider: Literal["none", "comfyui", "a1111", "demo"] = "none"
+    provider: Literal["none", "comfyui", "a1111", "openai", "demo"] = "none"
+    # When provider is "none", probe local ComfyUI (127.0.0.1:8188) and A1111
+    # (127.0.0.1:7860) automatically. Set false to keep image generation off.
+    auto_detect: bool = True
     base_url: str = ""
     api_prefix: str = ""
     workflow: str = "presets/workflows/sdxl_txt2img.json"
-    bindings: dict[str, str] = Field(
-        default_factory=lambda: {
-            "positive": "6.text",
-            "negative": "7.text",
-            "seed": "3.seed",
-            "width": "5.width",
-            "height": "5.height",
-        }
-    )
+    # Empty means auto-detect from the workflow. Explicit NODE.INPUT entries
+    # override the detected ones when they exist in the workflow.
+    bindings: dict[str, str] = Field(default_factory=dict)
+    # Checkpoint / model override. ComfyUI: ckpt_name in the workflow; A1111:
+    # sd_model_checkpoint; OpenAI-compatible: request model.
+    model: str = ""
     timeout_seconds: int = Field(default=300, ge=1, le=3600)
     steps: int = Field(default=25, ge=1, le=200)
     cfg: float = Field(default=7.0, ge=0, le=50)
     sampler: str = "Euler a"
+
+    @field_validator("base_url")
+    @classmethod
+    def normalize_base_url(cls, value: str) -> str:
+        value = value.strip()
+        if value and "://" not in value:
+            value = f"http://{value}"
+        return value.rstrip("/")
 
 
 class PromptlabConfig(BaseModel):
@@ -154,7 +162,7 @@ class StoryConfig(BaseModel):
                 raise ValueError("llm.model: current value is empty; a model name is required")
         if self.llm.resolved_base_url:
             _validate_http_url(self.llm.resolved_base_url, "llm.base_url")
-        if self.image.provider in {"comfyui", "a1111"}:
+        if self.image.provider in {"comfyui", "a1111", "openai"}:
             _validate_http_url(self.image.base_url, "image.base_url", required=True)
         return self
 

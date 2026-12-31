@@ -104,6 +104,8 @@
   "settings.provider": "提供方",
   "settings.baseUrl": "Base URL",
   "settings.model": "模型",
+  "settings.imageWorkflow": "ComfyUI 工作流",
+  "settings.imageModel": "模型 / checkpoint",
   "settings.keyConfigured": "API Key 环境变量已配置",
   "settings.yes": "是",
   "settings.no": "否",

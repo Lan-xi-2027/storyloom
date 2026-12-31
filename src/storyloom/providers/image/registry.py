@@ -19,4 +19,8 @@ def create_image(config: ImageConfig, story_config: StoryConfig | None = None) -
         from storyloom.providers.image.a1111 import A1111Provider
 
         return A1111Provider(config)
+    if config.provider == "openai":
+        from storyloom.providers.image.openai import OpenAICompatibleImageProvider
+
+        return OpenAICompatibleImageProvider(config)
     raise ValueError(f"Unsupported image provider: {config.provider}")

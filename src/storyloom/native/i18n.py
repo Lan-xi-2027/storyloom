@@ -38,6 +38,10 @@ TEXT = {
     "common.demo": ("Offline demo", "离线演示"),
     "common.browse": ("Browse…", "浏览…"),
     "status.model": ("Model: {model}", "模型：{model}"),
+    "status.imageAuto": (
+        "Local {provider} image backend enabled.",
+        "已自动启用本机 {provider} 生图后端。",
+    ),
     "library.subtitle": (
         "Write, organize, search, and import your articles.",
         "写作、整理、搜索并导入文章。",
@@ -357,6 +361,23 @@ TEXT = {
     ),
     "settings.imageProvider": ("Image backend", "生图后端"),
     "settings.imageUrl": ("Image backend URL", "生图后端地址"),
+    "settings.imageWorkflow": ("ComfyUI workflow", "ComfyUI 工作流"),
+    "settings.imageModel": ("Model / checkpoint", "模型 / checkpoint"),
+    "settings.browse": ("Browse…", "浏览…"),
+    "settings.imageHint": (
+        "ComfyUI accepts existing workflows (API or UI JSON). Prompt, seed and size nodes are detected automatically; checkpoint/model may stay blank. When the backend is None, a local ComfyUI (127.0.0.1:8188) or A1111 (127.0.0.1:7860) is detected automatically.",
+        "ComfyUI 可直接用已有工作流（API 或 UI 格式 JSON），自动识别提示词、种子和画幅节点；模型可留空自动匹配本地模型。后端为 none 时，会自动探测本机 ComfyUI（127.0.0.1:8188）或 A1111（127.0.0.1:7860）。",
+    ),
+    "settings.imageAuto": (
+        "Auto-detect a local image backend (ComfyUI / A1111)",
+        "自动探测本机生图后端（ComfyUI / A1111）",
+    ),
+    "settings.imageDetected": (
+        "Detected local {provider} and filled it in. Save to keep it.",
+        "已检测到本机 {provider} 生图后端并自动填入，保存后生效。",
+    ),
+    "settings.testImage": ("Test image backend", "测试生图后端"),
+    "settings.imageOk": ("Image backend is ready.", "生图后端连接成功。"),
     "settings.test": ("Test connections", "测试连接"),
     "settings.save": ("Save configuration", "保存配置"),
     "settings.demo": ("Use offline demo", "使用离线演示"),

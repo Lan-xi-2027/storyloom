@@ -4,7 +4,7 @@
 
 [English](README.md) · MIT 许可证 · Python 3.10+ · FastAPI + SQLite + 原生 HTML/CSS/JS
 
-> v0.7.0 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
+> v0.7.1 早期开源版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
 
 <!-- 发布前可替换为不含个人文章、路径或密钥的截图/GIF。 -->
 ![截图占位](docs/screenshot-placeholder.svg)
@@ -22,7 +22,7 @@
 - 三联编辑：正面、负面、风格独立编辑；保留 `(tag:1.2)` 权重、标签去重，超长仅警告不截断。
 - 双语工作流：英文用于生图，中文仅供对照，可隐藏或在导出时排除。
 - 风格模板：内置五个通用风格，支持自建 YAML/JSON 模板。
-- 生图后端：仅提示词、ComfyUI、A1111 兼容服务（含 Forge、SD.Next），后台队列、失败重试、历史元数据。
+- 生图后端：仅提示词、ComfyUI、A1111 兼容服务（含 Forge、SD.Next）以及 OpenAI 兼容图像 API；自动探测本机正在运行的 ComfyUI/A1111；后台队列、失败重试、历史元数据。
 - 可移植备份：数据库、图片和脱敏配置打包为 ZIP；校验后恢复，自动保留恢复点。
 - 离线 demo：通用虚构文章与本地假提供器，无 Key、无外网请求即可体验。
 - 无 Node 构建链、无 CDN、无在线字体、无账号、无统计、无自动更新。
@@ -32,7 +32,7 @@
 
 ### Windows 桌面软件（无需 Python）
 
-1. 下载并解压 [`StoryLoom-0.7.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.7.0/StoryLoom-0.7.0-windows-x64-portable.zip)。
+1. 下载并解压 [`StoryLoom-0.7.1-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.7.1/StoryLoom-0.7.1-windows-x64-portable.zip)。
 2. 双击 `StoryLoom.exe`，整个 `StoryLoom` 文件夹需要一起保留。
 3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或选择服务预设、拉取模型列表、填写并保存一次 API Key。
 
@@ -110,7 +110,7 @@ model = "你选择的模型" # 不强制默认模型。
 api_key_env = "STORYLOOM_LLM_API_KEY"
 
 [image]
-provider = "none" # none | comfyui | a1111
+provider = "none" # none | comfyui | a1111 | openai
 ```
 
 完整字段、注释和工作流 bindings 见 [`config.example.toml`](config.example.toml)。配置错误会指出字段、原因和脱敏后的当前值。
@@ -140,22 +140,26 @@ provider = "none" # none | comfyui | a1111
 
 | 后端 | 连通性 | 生成流程 |
 |---|---|---|
-| `none` | 无需外部服务 | 仅提示词，不请求生图。 |
+| `none` | 无需外部服务 | 默认仅提示词；开启 `auto_detect`（默认开启）时会自动探测本机 ComfyUI/A1111 并启用。 |
 | ComfyUI | `GET /system_stats` | `POST /prompt`，轮询 `/history/{id}`，通过 `/view` 下载。 |
 | A1111 | `GET /sdapi/v1/options` | `POST /sdapi/v1/txt2img`，面向兼容 Forge/SD.Next。 |
+| `openai` | `GET /v1/models` | `POST /v1/images/generations`，兼容本地或托管的 OpenAI 图像 API。 |
 
-ComfyUI 请从自己的安装中导出 **API 格式 workflow**。项目附带的 `presets/workflows/sdxl_txt2img.json` 是通用最小模板，不包含模型。将 `YOUR_MODEL.safetensors` 改为本机已有 checkpoint，或替换完整 workflow，并设置路径和字段映射：
+ComfyUI 可直接用你已有的工作流，**不需要为 StoryLoom 重做**：在 ComfyUI 里保存的 UI 格式 JSON（含 `nodes`/`links`）或 API 格式 JSON 都可以。提示词、负面词、seed、宽高会自动从常见节点（`KSampler`、`CLIPTextEncode`、`EmptyLatentImage`、Flux 的 `BasicGuider`/`SamplerCustomAdvanced` 等）识别；模型留空时会自动使用本机第一个 checkpoint，也可以显式指定 `model`。项目附带的 `presets/workflows/sdxl_txt2img.json` 只是可直接运行的通用模板：
 
 ```toml
 [image]
 provider = "comfyui"
 base_url = "http://127.0.0.1:8188"
 api_prefix = "" # 仅当服务使用该前缀时设为 "api"。
-workflow = "presets/workflows/sdxl_txt2img.json"
-bindings = { positive = "6.text", negative = "7.text", seed = "3.seed", width = "5.width", height = "5.height" }
+workflow = "D:/ComfyUI/workflows/my-workflow.json" # UI 或 API 格式均可。
+model = "" # 可留空自动匹配本地模型；也可写 checkpoint 文件名。
+# bindings = {} # 一般无需填写；自动识别失败时才用 NODE.INPUT 手动指定。
 ```
 
-provider 不写死节点号，缺节点/字段会明确报错。A1111 支持 steps、CFG、sampler、seed、宽高；预设画幅为 1024×1024、832×1216、1216×832。
+自动识别会沿 `positive`/`negative` 连线找到文本节点，Flux 等只有正向提示词的工作流不会强行绑定负面词。工作流里仍写着 `YOUR_MODEL.safetensors` 时，会自动替换为本机已安装的模型（`/models/checkpoints` 或节点定义列表）。A1111 可用 `model` 指定 checkpoint（`override_settings`）；OpenAI 兼容后端可用 `STORYLOOM_IMAGE_API_KEY` 环境变量提供密钥。A1111 支持 steps、CFG、sampler、seed、宽高；预设画幅为 1024×1024、832×1216、1216×832。
+
+在桌面版「设置 → 生图服务」里可以直接填后端地址、浏览选择工作流 JSON、填写模型（可留空）、勾选「自动探测本机生图后端」，并单独点击「测试生图后端」。后端为 `none` 且 `auto_detect = true` 时，StoryLoom 会在启动和生图前探测 `127.0.0.1:8188`（ComfyUI）与 `127.0.0.1:7860`（A1111/Forge/SD.Next），自动启用第一个可用的后端并写回 `config.toml`；设为 `auto_detect = false` 可彻底关闭生图。
 
 ## 提示词工坊
 

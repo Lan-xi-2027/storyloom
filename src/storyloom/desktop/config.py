@@ -50,8 +50,8 @@ def render_toml(config: StoryConfig) -> str:
     return "\n".join(lines) + "\n"
 
 
-def save_desktop_config(config: StoryConfig) -> Path:
-    destination = working_directory() / "config.toml"
+def save_desktop_config(config: StoryConfig, destination: Path | None = None) -> Path:
+    destination = destination or (working_directory() / "config.toml")
     temporary = destination.with_suffix(".toml.tmp")
     try:
         temporary.write_text(render_toml(config), encoding="utf-8")

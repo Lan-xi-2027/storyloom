@@ -6,10 +6,11 @@ import httpx
 
 
 class ProviderFailure(Exception):
-    def __init__(self, kind: str, status: int | None = None):
+    def __init__(self, kind: str, status: int | None = None, detail: str = ""):
         super().__init__(kind)
         self.kind = kind
         self.status = status
+        self.detail = detail
 
 
 def map_http_status(status: int) -> ProviderFailure:

@@ -104,6 +104,8 @@
   "settings.provider": "Provider",
   "settings.baseUrl": "Base URL",
   "settings.model": "Model",
+  "settings.imageWorkflow": "ComfyUI workflow",
+  "settings.imageModel": "Model / checkpoint",
   "settings.keyConfigured": "API key environment variable configured",
   "settings.yes": "Yes",
   "settings.no": "No",

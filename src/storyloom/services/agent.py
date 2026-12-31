@@ -14,6 +14,7 @@ from storyloom.config import StoryConfig
 from storyloom.db import Database, utcnow
 from storyloom.promptlab.styles import get_style, list_styles
 from storyloom.providers.base import ChatResult, LLMProvider
+from storyloom.providers.image.detect import adopt_local_image_backend
 from storyloom.providers.llm.registry import create_llm
 from storyloom.services.articles import ArticleService
 from storyloom.services.characters import (
@@ -962,9 +963,12 @@ class AgentToolbox:
         if not selected and not failed:
             raise ValueError("This prompt run has no items to render.")
         if self.config.image.provider == "none":
+            adopt_local_image_backend(self.config)
+        if self.config.image.provider == "none":
             raise ValueError(
-                "Image generation is disabled. Choose an image backend in Settings first; "
-                "the prompt items above can still be used manually."
+                "Image generation is disabled. No local ComfyUI (127.0.0.1:8188) or "
+                "A1111 (127.0.0.1:7860) was detected. Start one or choose an image "
+                "backend in Settings; the prompt items above can still be used manually."
             )
         seed = _optional_int(args, "seed")
         if seed is None:

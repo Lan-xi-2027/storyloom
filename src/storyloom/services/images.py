@@ -10,6 +10,7 @@ from typing import Any
 
 from storyloom.config import StoryConfig
 from storyloom.db import Database, utcnow
+from storyloom.providers.image.detect import adopt_local_image_backend
 from storyloom.providers.image.registry import create_image
 from storyloom.security import safe_child, safe_filename
 
@@ -33,6 +34,9 @@ class ImageService:
         width = int(payload.get("width", 1024))
         height = int(payload.get("height", 1024))
         backend = self.config.image.provider
+        if backend == "none":
+            adopt_local_image_backend(self.config)
+            backend = self.config.image.provider
         image_id = self.db.execute(
             "INSERT INTO images(prompt_item_id, run_id, backend, width, height, status, "
             "created_at) "
@@ -41,7 +45,11 @@ class ImageService:
         )
         try:
             if backend == "none":
-                raise ValueError("Image generation is disabled. Select a backend in Settings.")
+                raise ValueError(
+                    "Image generation is disabled. No local ComfyUI (127.0.0.1:8188) or "
+                    "A1111 (127.0.0.1:7860) was detected. Start one or select a backend "
+                    "in Settings."
+                )
             provider = create_image(self.config.image, self.config)
             generated = await provider.generate(payload)
             stored = []

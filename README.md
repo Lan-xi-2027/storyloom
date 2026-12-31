@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
 
-> **v0.7.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+> **v0.7.1 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
 
 <!-- Add a screenshot or short demo GIF here before publishing. Do not include private writing, local paths, or API keys. -->
 ![Screenshot placeholder](docs/screenshot-placeholder.svg)
@@ -22,7 +22,7 @@
 - **Editable three-part prompts:** positive, negative, and style fields; weighted-tag preservation, deduplication, and non-destructive length warnings.
 - **Bilingual workflow:** English prompts are authoritative and are the only prompt text sent to image generation; Chinese references can be hidden or omitted from exports.
 - **Style presets:** five generic built-in styles plus user-defined YAML/JSON templates.
-- **Image backends:** prompt-only mode, ComfyUI, and A1111-compatible services (including Forge and SD.Next); queued jobs, retry, and metadata history.
+- **Image backends:** prompt-only mode, ComfyUI, A1111-compatible services (including Forge and SD.Next), and OpenAI-compatible image APIs; automatic detection of a running local ComfyUI/A1111; queued jobs, retry, and metadata history.
 - **Portable backups:** a ZIP containing the SQLite database, images, and sanitized configuration; staged validation and automatic restore points.
 - **Offline demo:** fictional sample data and deterministic local fake providers; no API key or external request is needed.
 - **No front-end build chain:** no Node dependencies, CDN, hosted fonts, account system, analytics, or update checks.
@@ -32,7 +32,7 @@
 
 ### Windows desktop app (no Python required)
 
-Download and extract [`StoryLoom-0.7.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.7.0/StoryLoom-0.7.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-0.7.1-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.7.1/StoryLoom-0.7.1-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
 
 This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, character profiles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. API keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json`, never in `config.toml` or backups. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 
@@ -108,7 +108,7 @@ model = "your-selected-model" # No default model is imposed.
 api_key_env = "STORYLOOM_LLM_API_KEY"
 
 [image]
-provider = "none" # none | comfyui | a1111
+provider = "none" # none | comfyui | a1111 | openai
 ```
 
 See [`config.example.toml`](config.example.toml) for all options, comments, and image workflow bindings. Invalid values produce field-specific errors rather than a bare traceback.
@@ -138,22 +138,26 @@ Only configured provider endpoints receive content, and only when you explicitly
 
 | Provider | Connectivity check | Generation |
 |---|---|---|
-| `none` | Always available | Prompts only; no image request. |
+| `none` | Always available | Prompts only by default; with `auto_detect` (on by default) a running local ComfyUI/A1111 is detected and used automatically. |
 | ComfyUI | `GET /system_stats` | `POST /prompt`, poll `/history/{id}`, download through `/view`. |
 | A1111 | `GET /sdapi/v1/options` | `POST /sdapi/v1/txt2img`; also intended for compatible Forge/SD.Next APIs. |
+| `openai` | `GET /v1/models` | `POST /v1/images/generations`; works with local or hosted OpenAI-compatible image APIs. |
 
-For ComfyUI, export an **API-format workflow** from your own installation. The included `presets/workflows/sdxl_txt2img.json` is a minimal generic template, not a bundled model. Replace `YOUR_MODEL.safetensors` with a checkpoint installed in your ComfyUI environment, or replace the entire workflow. Set `workflow` to its path and map fields with `bindings`:
+ComfyUI accepts **your existing workflow as-is** — you do not need to rebuild one for StoryLoom. Both the normal UI-format JSON saved from the ComfyUI editor (`nodes`/`links`) and API-format JSON work. Prompt, negative prompt, seed and size are detected automatically from common nodes (`KSampler`, `CLIPTextEncode`, `EmptyLatentImage`, Flux `BasicGuider`/`SamplerCustomAdvanced`, ...). Leave `model` blank to use the first checkpoint installed on the server, or name a checkpoint explicitly. The included `presets/workflows/sdxl_txt2img.json` is only a ready-to-run generic template:
 
 ```toml
 [image]
 provider = "comfyui"
 base_url = "http://127.0.0.1:8188"
 api_prefix = "" # Set "api" only if your server uses that prefix.
-workflow = "presets/workflows/sdxl_txt2img.json"
-bindings = { positive = "6.text", negative = "7.text", seed = "3.seed", width = "5.width", height = "5.height" }
+workflow = "D:/ComfyUI/workflows/my-workflow.json" # UI or API format both work.
+model = "" # Blank = auto-match a local checkpoint; or enter a checkpoint name.
+# bindings = {} # Normally unnecessary; auto-detection handles standard nodes.
 ```
 
-Node IDs are not hard-coded in the provider. Missing nodes or fields produce readable errors. A1111 steps, CFG, sampler, seed, and dimensions are configurable. Supported aspect presets are 1024×1024, 832×1216, and 1216×832.
+Auto-detection follows the sampler's `positive`/`negative` links to the text nodes, and Flux-style workflows without a negative prompt are not forced to bind one. A placeholder checkpoint such as `YOUR_MODEL.safetensors` is replaced by an installed checkpoint (`/models/checkpoints` or the node definition list). A1111 accepts `model` as a checkpoint override (`override_settings`); the OpenAI-compatible backend reads an optional `STORYLOOM_IMAGE_API_KEY` environment variable. A1111 steps, CFG, sampler, seed, and dimensions are configurable. Supported aspect presets are 1024×1024, 832×1216, and 1216×832.
+
+In the desktop app, **Settings → Image service** lets you enter the backend URL, browse for a workflow JSON, set the model (optional), toggle **Auto-detect a local image backend**, and run **Test image backend** on its own. When the backend is `none` and `auto_detect = true`, StoryLoom probes `127.0.0.1:8188` (ComfyUI) and `127.0.0.1:7860` (A1111/Forge/SD.Next) at startup and before generating an image, enables the first reachable backend, and writes it back to `config.toml`; set `auto_detect = false` to keep image generation off.
 
 ## Prompt workshop
 

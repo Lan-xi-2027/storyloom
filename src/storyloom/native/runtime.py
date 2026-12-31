@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import threading
 from collections.abc import AsyncIterator, Callable
@@ -12,9 +13,11 @@ from typing import Any
 from storyloom.config import LLMConfig, StoryConfig
 from storyloom.db import Database
 from storyloom.demo import seed_demo
+from storyloom.desktop.config import save_desktop_config
 from storyloom.promptlab.export import export_items
 from storyloom.promptlab.styles import get_style, list_styles
 from storyloom.providers.errors import ProviderFailure
+from storyloom.providers.image.detect import adopt_local_image_backend
 from storyloom.providers.image.registry import create_image
 from storyloom.providers.llm.catalog import fetch_models as fetch_provider_models
 from storyloom.providers.llm.registry import create_llm
@@ -201,6 +204,16 @@ class NativeRuntime:
         future = asyncio.run_coroutine_threadsafe(self.images.generate(payload), self._image_loop)
         return future.result()
 
+    def auto_detect_image_backend(self) -> str | None:
+        """Use a reachable local backend and remember it for later launches."""
+        provider = adopt_local_image_backend(self.config)
+        if provider is None:
+            return None
+        if self.config.source_path is not None:
+            with contextlib.suppress(OSError):
+                save_desktop_config(self.config, self.config.source_path)
+        return provider
+
     def agent_sessions(self) -> list[dict[str, Any]]:
         return self.agent.list_sessions()
 
@@ -240,7 +253,14 @@ class NativeRuntime:
 
     def test_image(self) -> dict[str, Any]:
         if self.config.image.provider == "none":
-            return {"ok": True, "provider": "none"}
+            self.auto_detect_image_backend()
+        if self.config.image.provider == "none":
+            return {
+                "ok": False,
+                "kind": "disabled",
+                "detail": "Image generation is disabled. No local ComfyUI (127.0.0.1:8188) or "
+                "A1111 (127.0.0.1:7860) was detected. Start one or select a backend in Settings.",
+            }
         return self.run_async(create_image(self.config.image, self.config).health())
 
     def export_backup(self) -> bytes:

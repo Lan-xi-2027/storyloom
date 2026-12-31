@@ -87,6 +87,7 @@ class NativeApplication:
 
     def __init__(self, config: StoryConfig, *, root: tk.Tk | None = None):
         self.runtime = NativeRuntime(config)
+        self.detected_image_backend = self.runtime.auto_detect_image_backend()
         self.language = language_name(config.app.language)
         self.root = root or create_tk_root()
         self.root.title("StoryLoom")
@@ -149,6 +150,8 @@ class NativeApplication:
         self.pages: dict[str, Page] = _PageRegistry(self._build_page)
         self.current_page = ""
         self._update_status_meta()
+        if self.detected_image_backend:
+            self.status.set(self.t("status.imageAuto").format(provider=self.detected_image_backend))
         self._build_navigation()
         self.show_page("articles")
         self.root.after(100, self.root.focus_force)
@@ -717,6 +720,7 @@ class NativeApplication:
             self._agent_refresh_job = None
         old_runtime.close()
         self.runtime = NativeRuntime(config)
+        self.runtime.auto_detect_image_backend()
         self.language = language_name(config.app.language)
         self.current_page = ""
         self.pages = _PageRegistry(self._build_page)

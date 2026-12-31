@@ -287,7 +287,10 @@ def test_toolbox_article_and_character_tools(tmp_path):
         run("read_article", {})
 
 
-def test_toolbox_prompt_and_image_tools(tmp_path):
+def test_toolbox_prompt_and_image_tools(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "storyloom.providers.image.detect.detect_local_image_backend", lambda **_: None
+    )
     config, db = database(tmp_path)
     toolbox = AgentToolbox(db, config, DemoLLMProvider())
 

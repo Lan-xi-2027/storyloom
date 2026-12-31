@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-31
+
+### Added
+
+- **ComfyUI workflows, generalized.** Existing ComfyUI workflows work as-is: both the API-format JSON and the UI-format JSON (`nodes`/`links`) saved from the editor are accepted. Prompt, negative prompt, seed, size and sampler nodes are detected automatically from common nodes (including Flux-style workflows without a negative prompt), a placeholder checkpoint such as `YOUR_MODEL.safetensors` is matched to an installed local model, and `image.bindings` / `image.model` remain available as explicit overrides. The bundled `presets/workflows/sdxl_txt2img.json` stays a generic template.
+- **More image backends.** A1111 / Forge / SD.Next gain a checkpoint override (`image.model`), and an OpenAI-compatible image API backend is available. The desktop **Image service** settings now include a workflow browser, a model/checkpoint field and a **Test image backend** button.
+- **Automatic local image backend detection.** When `[image] provider = "none"` (the default), StoryLoom probes a running local ComfyUI (`127.0.0.1:8188`) and A1111 / Forge / SD.Next (`127.0.0.1:7860`) at desktop startup and before generating an image, adopts the first reachable service, and writes it back to `config.toml` so later launches show it in Settings. Turn this off with `auto_detect = false` or the new **Auto-detect a local image backend** checkbox.
+
+### Fixed
+
+- **Misleading image backend test.** The native **Test image backend** button used to report success when the backend was `none`; it now performs local detection and, when nothing is reachable, explains what was probed and how to fix it.
+- **Clearer disabled-backend error.** Generating an image with no backend now lists the local addresses that were probed instead of only saying a backend must be selected.
+
+### Changed
+
+- The desktop Settings page reflects an auto-detected backend in its **Image backend** and **Image backend URL** fields.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

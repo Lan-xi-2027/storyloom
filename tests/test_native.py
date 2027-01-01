@@ -21,7 +21,7 @@ def test_native_runtime_full_demo_without_http(tmp_path, monkeypatch):
     runtime = demo_native(tmp_path, monkeypatch)
     try:
         assert runtime.articles.list()[0]["title"] == "The Last Train to Bellweather"
-        assert len(runtime.styles()) == 5
+        assert len(runtime.styles()) == 6
 
         async def writing() -> str:
             tokens = []

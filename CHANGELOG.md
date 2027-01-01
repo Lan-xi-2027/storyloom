@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.3] - 2027-01-01
+
+### Added
+
+- **New built-in style "Warm Lamplight Night" (暖光夜话).** A cozy lamplit anime interior at night: warm amber practical lighting and bloom against a cool blue winter window, richly detailed lived-in backgrounds, soft cel shading with painterly gradients, and a quiet visual-novel CG finish. Available in the prompt workshop and the creative agent (`warm-lamplight-night`).
+
 ## [0.8.2] - 2027-01-01
 
 ### Added

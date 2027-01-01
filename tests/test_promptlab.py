@@ -60,8 +60,8 @@ def test_json_repair_keeps_chinese_quotes_inside_strings_when_salvaging():
 
 def test_builtin_styles_are_generic_and_valid():
     styles = load_builtin_styles()
-    assert len(styles) == 5
-    assert len({style.id for style in styles}) == 5
+    assert len(styles) == 6
+    assert len({style.id for style in styles}) == 6
     imported = parse_style(json.dumps(styles[0].model_dump()).encode(), "style.json")
     assert imported.id == styles[0].id
 
@@ -69,7 +69,7 @@ def test_builtin_styles_are_generic_and_valid():
 def test_prompt_generation_history_edit_and_exports(tmp_path):
     with TestClient(create_app(demo_config(tmp_path))) as client:
         styles = client.get("/api/promptlab/styles").json()["items"]
-        assert len(styles) == 5
+        assert len(styles) == 6
         response = client.post(
             "/api/promptlab/generate",
             json={

@@ -22,7 +22,7 @@
 - **Prompt workshop:** generate multiple visual scenes in one request as long, professional prompt bundles grounded in the passage (composition, camera, character appearance and outfit, setting, lighting, colour and style), with character profiles injected for consistency; strict JSON validation and one automatic repair attempt.
 - **Editable three-part prompts:** positive, negative, and style fields; weighted-tag preservation, deduplication, and non-destructive length warnings.
 - **Bilingual workflow:** English prompts are authoritative and are the only prompt text sent to image generation; Chinese references can be hidden or omitted from exports.
-- **Style presets:** five generic built-in styles plus user-defined YAML/JSON templates.
+- **Style presets:** six generic built-in styles (including **Warm Lamplight Night**, cozy lamplit anime interiors at night) plus user-defined YAML/JSON templates.
 - **Image backends:** prompt-only mode, ComfyUI, A1111-compatible services (including Forge and SD.Next), and OpenAI-compatible image APIs; automatic detection of a running local ComfyUI/A1111; queued jobs, retry, and metadata history.
 - **Portable backups:** a ZIP containing the SQLite database, images, and sanitized configuration; staged validation and automatic restore points.
 - **Offline demo:** fictional sample data and deterministic local fake providers; no API key or external request is needed.

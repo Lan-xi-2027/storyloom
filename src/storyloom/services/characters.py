@@ -11,6 +11,7 @@ from typing import Any
 from storyloom.db import Database, utcnow
 from storyloom.promptlab.json_repair import repair_json
 from storyloom.promptlab.structured import chat_json_object
+from storyloom.services.richtext import plain_text
 from storyloom.services.web_search import search_nicknames
 
 CHARACTER_FIELDS: tuple[str, ...] = (
@@ -304,12 +305,12 @@ def characters_messages(text: str) -> list[dict[str, str]]:
 
 def article_text(article: Mapping[str, Any]) -> str:
     """Return the article body plus every chapter body as one extractable text."""
-    parts = [str(article.get("content") or "")]
+    parts = [plain_text(str(article.get("content") or ""))]
     chapters = article.get("chapters") or []
     if isinstance(chapters, (list, tuple)):
         for chapter in chapters:
             if isinstance(chapter, Mapping):
-                parts.append(str(chapter.get("content") or ""))
+                parts.append(plain_text(str(chapter.get("content") or "")))
     return "\n\n".join(part for part in parts if part.strip()).strip()
 
 

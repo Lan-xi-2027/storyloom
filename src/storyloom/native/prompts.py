@@ -159,26 +159,37 @@ class PromptsPage(Page):
             self.app.show_error(self.t("writing.empty"))
             return
         width, height = SIZES[self.size.get()]
+        try:
+            count = int(self.count.get().strip())
+        except (TypeError, ValueError):
+            self.app.show_error(self.t("prompts.countInvalid"))
+            return
+        if count < 1 or count > 12:
+            self.app.show_error(self.t("prompts.countInvalid"))
+            return
+        article_id = self.article["id"] if self.article else None
         self.generate_button.state(["disabled"])
 
         def work() -> dict[str, Any]:
             return self.runtime.generate_prompts(
                 source,
                 style["id"],
-                int(self.count.get()),
+                count,
                 width,
                 height,
                 False,
-                self.article["id"] if self.article else None,
+                article_id,
             )
 
-        def done(result: dict[str, Any]) -> None:
+        def done(result: dict[str, Any] | None) -> None:
             self.generate_button.state(["!disabled"])
+            if result is None:
+                return
             self.show_run(result)
             self.refresh_history(result["id"])
             self.app.set_status(self.t("prompts.generated"))
 
-        self.run_background(work, done)
+        self.run_background(work, done, failed=lambda _exc: done(None))
 
     def refresh_history(self, select_id: int | None = None) -> None:
         self.history.delete(*self.history.get_children())
@@ -205,6 +216,11 @@ class PromptsPage(Page):
         if result["items"]:
             self.scene.current(0)
             self.show_item(result["items"][0])
+        else:
+            self.item = None
+            self.scene.set("")
+            for widget in (self.positive, self.negative, self.style_en, self.reference, self.final):
+                set_text(widget, "")
 
     def select_scene(self, _event: tk.Event | None = None) -> None:
         if self.run and self.scene.current() >= 0:
@@ -232,7 +248,7 @@ class PromptsPage(Page):
         }
         result = self.runtime.update_prompt(self.item["id"], values)
         index = self.scene.current()
-        if self.run:
+        if self.run and 0 <= index < len(self.run["items"]):
             self.run["items"][index] = result
         self.item = result
         set_text(self.final, result["final_positive"])

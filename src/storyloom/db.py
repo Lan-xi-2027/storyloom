@@ -90,6 +90,12 @@ class Database:
                 raise ValueError(
                     "The backup is not a StoryLoom database (schema_version is missing)."
                 )
+            latest = len(sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql")))
+            if version > latest:
+                raise ValueError(
+                    f"The backup uses a newer database schema ({version}) than this app "
+                    f"supports ({latest}). Update StoryLoom before restoring it."
+                )
             required = {
                 "articles",
                 "chapters",

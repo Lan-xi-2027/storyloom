@@ -1,17 +1,16 @@
 # StoryLoom
 
-**A local-first writing workbench: an article library, AI continuation and rewriting, a tool-calling creative agent that both edits your writing and renders illustrations, character profiles extracted from your own articles, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
+**A local-first writing workbench: an article library with a rich-text editor (font colours, red marking, highlights and inline images), AI continuation and rewriting, a tool-calling creative agent that both edits your writing and renders illustrations, character profiles extracted from your own articles, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
 
 [简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
 
-> **v0.8.0 — early open-source release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+> **v1.0.0 — first stable release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
 
-<!-- Add a screenshot or short demo GIF here before publishing. Do not include private writing, local paths, or API keys. -->
-![Screenshot placeholder](docs/screenshot-placeholder.svg)
+![StoryLoom 1.0 rich-text article editor](docs/screenshot.png)
 
 ## Features
 
-- **Article library:** create, search, read, edit, and organize chapters; single or batch import pasted text, Markdown, TXT, and DOCX/DOCM without extra packages.
+- **Article library and rich-text editor:** create, search, read, edit, and organize chapters; single or batch import pasted text, Markdown, TXT, and DOCX/DOCM without extra packages. The desktop editor supports font colours, one-click red marking, highlights, bold/italic/underline, clear formatting, find and replace, inline images from local files or the image library, word/character/image counts, font zoom and unsaved-change protection.
 - **AI writing:** continue or rewrite with streaming output and cancellation through OpenAI-compatible or Anthropic APIs; bring character profiles in by selection or `@name`.
 - **Creative agent:** a tool-calling assistant page in both the desktop and web app. It reads, searches, creates and edits articles and chapters, creates or updates character profiles and relationships, turns a passage into illustration prompts, and renders them through the configured image backend. Successful edits refresh the affected desktop pages automatically. Conversations persist, and each step shows live tool-call cards and generated image thumbnails. Works with tool-calling OpenAI-compatible or Anthropic models, plus a deterministic offline demo chain.
 - **Character profiles:** extract detailed dossiers (age, gender, appearance, outfit setting, personality, background, relationships, catchphrases, speech style and more) from one article or a batch of selected articles (or all of them) with the configured LLM, edit them by hand, and reference them during writing.
@@ -27,13 +26,13 @@
 - **Portable backups:** a ZIP containing the SQLite database, images, and sanitized configuration; staged validation and automatic restore points.
 - **Offline demo:** fictional sample data and deterministic local fake providers; no API key or external request is needed.
 - **No front-end build chain:** no Node dependencies, CDN, hosted fonts, account system, analytics, or update checks.
-- **Native desktop polish:** every character-profile tab scrolls, pages build on first use, list queries skip article bodies, and streamed text or graph redraws are batched so the Tk app stays responsive.
+- **Native desktop polish:** every character-profile tab scrolls, pages build on first use, list queries skip article bodies, streamed text or graph redraws are batched, and the editor toolbar reflows to the window width so the Tk app stays responsive.
 
 ## 30-second quick start
 
 ### Windows desktop app (no Python required)
 
-Download and extract [`StoryLoom-0.8.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v0.8.0/StoryLoom-0.8.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-1.0.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v1.0.0/StoryLoom-1.0.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
 
 This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, character profiles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. API keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json`, never in `config.toml` or backups. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "storyloom"
-version = "0.8.3"
+version = "1.0.0"
 description = "A local-first writing workbench with an article library, AI writing, a creative agent, and an image-prompt workshop."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Lan-xi-2027" }]
 keywords = ["writing", "local-first", "fastapi", "prompts", "comfyui"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Web Environment",
   "Framework :: FastAPI",
   "License :: OSI Approved :: MIT License",
@@ -102,6 +102,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["B011"]
+"tests/test_richtext.py" = ["RUF001", "B011"]
 "src/storyloom/demo.py" = ["E501", "RUF001"]
 "src/storyloom/providers/llm/demo.py" = ["E501", "RUF001"]
 "src/storyloom/providers/image/demo.py" = ["E501"]
@@ -111,3 +112,5 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 "src/storyloom/native/i18n.py" = ["E501", "RUF001"]
 "src/storyloom/native/images.py" = ["RUF001"]
 "src/storyloom/native/prompts.py" = ["RUF001"]
+"src/storyloom/services/richtext.py" = ["RUF001"]
+

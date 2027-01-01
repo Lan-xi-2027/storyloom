@@ -24,7 +24,7 @@ from .relations import RelationsPage
 from .runtime import NativeRuntime
 from .settings import SettingsPage
 from .styles import StylesPage
-from .widgets import COLORS, FONT_FAMILY, NAV_ITEMS, NavButton, Page
+from .widgets import COLORS, FONT_FAMILY, NAV_ITEMS, NavButton, Page, round_rect
 from .writing import WritingPage
 
 
@@ -84,6 +84,11 @@ class NativeApplication:
         "draft_image_prompts": "prompts",
         "generate_images": "images",
     }
+    NAV_GROUPS: ClassVar[tuple[tuple[str, tuple[str, ...]], ...]] = (
+        ("nav.group.workspace", ("articles", "writing", "agent")),
+        ("nav.group.studio", ("characters", "relations", "prompts", "styles", "images")),
+        ("nav.group.system", ("settings",)),
+    )
 
     def __init__(self, config: StoryConfig, *, root: tk.Tk | None = None):
         self.runtime = NativeRuntime(config)
@@ -221,6 +226,18 @@ class NativeApplication:
             font=(family, 9),
         )
         style.configure(
+            "Eyebrow.TLabel",
+            background=COLORS["background"],
+            foreground=COLORS["accent_ink"],
+            font=(family, 8, "bold"),
+        )
+        style.configure(
+            "Pill.TLabel",
+            background=COLORS["accent_soft"],
+            foreground=COLORS["accent_ink"],
+            font=(family, 9, "bold"),
+        )
+        style.configure(
             "CardTitle.TLabel",
             background=COLORS["surface"],
             foreground=COLORS["ink"],
@@ -270,7 +287,7 @@ class NativeApplication:
         )
         style.configure(
             "TButton",
-            padding=(15, 8),
+            padding=(15, 9),
             borderwidth=1,
             bordercolor=COLORS["line_strong"],
             lightcolor=COLORS["surface"],
@@ -298,7 +315,7 @@ class NativeApplication:
             darkcolor=COLORS["accent"],
             borderwidth=0,
             font=(family, 10, "bold"),
-            padding=(16, 8),
+            padding=(16, 9),
         )
         style.map(
             "Accent.TButton",
@@ -412,7 +429,7 @@ class NativeApplication:
         )
         style.configure(
             "Treeview",
-            rowheight=34,
+            rowheight=36,
             font=(family, 10),
             background=COLORS["surface"],
             fieldbackground=COLORS["surface"],
@@ -549,65 +566,105 @@ class NativeApplication:
     def _build_navigation(self) -> None:
         compact = self._compact_navigation
         brand = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        brand.pack(fill="x", pady=(0, 5 if compact else 6))
+        brand.pack(fill="x", pady=(0 if compact else 2, 6 if compact else 10))
         mark = tk.Canvas(
             brand,
-            width=34,
-            height=34,
+            width=40,
+            height=40,
             background=COLORS["sidebar"],
             highlightthickness=0,
             bd=0,
         )
-        mark.pack(side="left", padx=(2, 10))
-        mark.create_oval(2, 2, 32, 32, fill=COLORS["accent"], outline="")
-        mark.create_text(17, 17, text="✦", fill="#ffffff", font=(FONT_FAMILY, 15, "bold"))
+        mark.pack(side="left", padx=(0, 10))
+        round_rect(mark, 1, 1, 39, 39, 11, fill=COLORS["accent"], outline="")
+        mark.create_text(20, 15, text="✦", fill="#ffffff", font=(FONT_FAMILY, 13, "bold"))
+        mark.create_line(
+            8,
+            29,
+            16,
+            26,
+            24,
+            29,
+            32,
+            23,
+            fill=COLORS["gold"],
+            width=3,
+            smooth=True,
+            capstyle="round",
+            joinstyle="round",
+        )
+        title_frame = tk.Frame(brand, background=COLORS["sidebar"])
+        title_frame.pack(side="left", fill="x", expand=True)
         tk.Label(
-            brand,
+            title_frame,
             text="StoryLoom",
             background=COLORS["sidebar"],
             foreground="#ffffff",
             font=(FONT_FAMILY, 17, "bold"),
             anchor="w",
-        ).pack(side="left")
-        tk.Label(
-            self.navigation,
-            text=self.t("app.tagline"),
-            background=COLORS["sidebar"],
-            foreground=COLORS["sidebar_muted"],
-            wraplength=185,
-            justify="left",
-            font=(FONT_FAMILY, 9),
-        ).pack(fill="x", pady=(0, 6 if compact else 12), padx=6)
-        tk.Frame(self.navigation, height=1, background=COLORS["sidebar_line"]).pack(
-            fill="x", pady=(0, 5 if compact else 8)
-        )
-        for name, icon, key in NAV_ITEMS:
-            if name in {"prompts", "settings"} and not compact:
-                tk.Frame(self.navigation, height=1, background=COLORS["sidebar_line"]).pack(
-                    fill="x", pady=(6, 6), padx=6
-                )
-            button = NavButton(
+        ).pack(anchor="w")
+        if not compact:
+            tk.Label(
+                title_frame,
+                text=f"v{__version__}",
+                background=COLORS["sidebar"],
+                foreground=COLORS["gold"],
+                font=(FONT_FAMILY, 8, "bold"),
+                anchor="w",
+            ).pack(anchor="w", pady=(1, 0))
+            tk.Label(
                 self.navigation,
-                icon,
-                self.t(key),
-                lambda selected=name: self.show_page(selected),
-                pady=2 if compact else 6,
-            )
-            button.pack(fill="x", pady=2)
-            self.nav_items[name] = button
-            self.nav_buttons[name] = button.label
+                text=self.t("app.tagline"),
+                background=COLORS["sidebar"],
+                foreground=COLORS["sidebar_muted"],
+                wraplength=190,
+                justify="left",
+                font=(FONT_FAMILY, 9),
+            ).pack(fill="x", pady=(0, 8), padx=8)
+        nav_by_name = {name: (icon, key) for name, icon, key in NAV_ITEMS}
+        groups = (
+            ((None, tuple(name for name, _icon, _key in NAV_ITEMS)),)
+            if compact
+            else self.NAV_GROUPS
+        )
+        for group_key, names in groups:
+            if group_key is not None:
+                tk.Label(
+                    self.navigation,
+                    text=self.t(group_key),
+                    background=COLORS["sidebar"],
+                    foreground=COLORS["sidebar_muted"],
+                    font=(FONT_FAMILY, 8, "bold"),
+                    anchor="w",
+                ).pack(fill="x", padx=10, pady=(10, 4))
+            for name in names:
+                icon, key = nav_by_name[name]
+                button = NavButton(
+                    self.navigation,
+                    icon,
+                    self.t(key),
+                    lambda selected=name: self.show_page(selected),
+                    pady=2 if compact else 6,
+                )
+                button.pack(fill="x", pady=1 if compact else 2)
+                self.nav_items[name] = button
+                self.nav_buttons[name] = button.label
         footer = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        footer.pack(side="bottom", fill="x", pady=(4 if compact else 8, 0))
+        footer.pack(side="bottom", fill="x", pady=(2 if compact else 8, 0))
+        if not compact:
+            tk.Frame(footer, height=1, background=COLORS["sidebar_line"]).pack(
+                fill="x", pady=(0, 10)
+            )
         mode = self.t("common.demo") if self.runtime.config.app.demo_mode else "Local / 本地"
         badge = tk.Frame(
             footer,
             background=COLORS["sidebar_active"],
-            padx=9,
-            pady=5,
+            padx=8 if compact else 10,
+            pady=4 if compact else 6,
             highlightthickness=1,
             highlightbackground=COLORS["sidebar_line"],
         )
-        badge.pack(anchor="w", pady=(0, 4 if compact else 8))
+        badge.pack(anchor="w")
         tk.Label(
             badge,
             text="●",
@@ -621,14 +678,7 @@ class NativeApplication:
             background=COLORS["sidebar_active"],
             foreground=COLORS["sidebar_text"],
             font=(FONT_FAMILY, 9),
-        ).pack()
-        tk.Label(
-            footer,
-            text=f"StoryLoom v{__version__}",
-            background=COLORS["sidebar"],
-            foreground=COLORS["sidebar_muted"],
-            font=(FONT_FAMILY, 8),
-        ).pack(anchor="w")
+        ).pack(side="left")
 
     def t(self, key: str) -> str:
         return translate(key, self.language)
@@ -670,6 +720,9 @@ class NativeApplication:
             page = self.pages.get("articles")
             if page is not None:
                 page.refresh_list()
+                reload_current = getattr(page, "reload_if_clean", None)
+                if callable(reload_current):
+                    reload_current()
         elif domain == "characters":
             page = self.pages.get("characters")
             if page is not None:
@@ -708,17 +761,30 @@ class NativeApplication:
         if self.root.winfo_exists():
             messagebox.showerror(self.t("common.error"), message, parent=self.root)
 
-    def apply_config(self, config: StoryConfig) -> None:
+    def confirm_leave_articles(self) -> bool:
+        """Let the article editor save or discard pending changes, or cancel."""
+        articles = self.pages.get("articles")
+        if articles is None:
+            return True
+        confirm = getattr(articles, "confirm_leave", None)
+        if callable(confirm):
+            return bool(confirm())
+        return True
+
+    def apply_config(self, config: StoryConfig) -> bool:
+        if not self.confirm_leave_articles():
+            return False
         old_runtime = self.runtime
-        for page in list(self.pages.values()):
-            page.close()
-            page.destroy()
         self._pending_agent_refresh.clear()
         if self._agent_refresh_job is not None:
             with contextlib.suppress(tk.TclError):
                 self.root.after_cancel(self._agent_refresh_job)
             self._agent_refresh_job = None
-        old_runtime.close()
+        for page in list(self.pages.values()):
+            page.close()
+            page.destroy()
+        with contextlib.suppress(RuntimeError):
+            old_runtime.close()
         self.runtime = NativeRuntime(config)
         self.runtime.auto_detect_image_backend()
         self.language = language_name(config.app.language)
@@ -731,6 +797,7 @@ class NativeApplication:
         self._build_navigation()
         self._update_status_meta()
         self.show_page("articles")
+        return True
 
     def _update_status_meta(self) -> None:
         config = self.runtime.config
@@ -744,6 +811,9 @@ class NativeApplication:
         articles = self.pages.get("articles")
         if articles is not None:
             articles.refresh_list()
+            force_reload = getattr(articles, "force_reload", None)
+            if callable(force_reload):
+                force_reload()
         prompts = self.pages.get("prompts")
         if prompts is not None:
             prompts.refresh_history()
@@ -753,6 +823,9 @@ class NativeApplication:
         characters = self.pages.get("characters")
         if characters is not None:
             characters.refresh_list()
+            reload_current = getattr(characters, "reload_current", None)
+            if callable(reload_current):
+                reload_current()
         relations = self.pages.get("relations")
         if relations is not None:
             relations.refresh()
@@ -769,6 +842,8 @@ class NativeApplication:
     def close(self) -> None:
         if getattr(self, "_closed", False):
             return
+        if not self.confirm_leave_articles():
+            return
         self._closed = True
         if self._agent_refresh_job is not None:
             with contextlib.suppress(tk.TclError):
@@ -777,7 +852,8 @@ class NativeApplication:
         for page in list(self.pages.values()):
             page.close()
         try:
-            self.runtime.close()
+            with contextlib.suppress(RuntimeError):
+                self.runtime.close()
         finally:
             self.root.destroy()
 

@@ -10,8 +10,10 @@ from typing import Any
 
 from storyloom.config import StoryConfig
 from storyloom.desktop.config import desktop_config, save_desktop_config
+from storyloom.desktop.paths import working_directory
 from storyloom.desktop.state import set_demo
 from storyloom.providers.llm.catalog import preset_entries, preset_for
+from storyloom.secrets import SecretStoreError
 
 from .widgets import COLORS, Card, Page, ScrollableFrame, section_title
 
@@ -263,14 +265,23 @@ class SettingsPage(Page):
         entry = self._preset_entries.get(self.preset.get())
         preset_key = entry["key"] if entry else current.llm.preset
         raw = current.model_dump(exclude={"source_path", "configured"})
+        provider = self.provider.get()
+        demo_mode = provider == "demo"
+        root = working_directory()
+        current_dir = Path(self.runtime.data_dir)
+        if demo_mode:
+            data_dir = str(root / "demo-data")
+        elif current_dir.name == "demo-data":
+            data_dir = str(root / "data")
+        else:
+            data_dir = str(current_dir)
         raw["app"].update(
             {
                 "language": self.language.get(),
-                "data_dir": str(self.runtime.data_dir),
-                "demo_mode": self.provider.get() == "demo",
+                "data_dir": data_dir,
+                "demo_mode": demo_mode,
             }
         )
-        provider = self.provider.get()
         raw["llm"].update(
             {
                 "provider": provider,
@@ -386,20 +397,24 @@ class SettingsPage(Page):
         self.run_background(work, done)
 
     def save(self) -> None:
+        if not self.app.confirm_leave_articles():
+            return
         try:
             config = self.candidate()
             key = self.api_key.get().strip()
-            save_desktop_config(config)
-            set_demo(config.app.demo_mode)
             if key:
                 self.runtime.secrets.set(config.llm.api_key_env, key)
+            destination = self.runtime.config.source_path
+            save_desktop_config(config, destination)
+            set_demo(config.app.demo_mode)
+            if key:
                 os.environ[config.llm.api_key_env] = key
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, SecretStoreError) as exc:
             self.app.show_error(str(exc))
             return
         self.api_key.delete(0, "end")
-        self.app.apply_config(config)
-        self.app.set_status(self.t("settings.saved"))
+        if self.app.apply_config(config):
+            self.app.set_status(self.t("settings.saved"))
 
     def clear_key(self) -> None:
         self.runtime.clear_api_key()
@@ -408,7 +423,13 @@ class SettingsPage(Page):
         self.app.set_status(self.t("settings.keyCleared"))
 
     def use_demo(self) -> None:
-        set_demo(True)
+        if not self.app.confirm_leave_articles():
+            return
+        try:
+            set_demo(True)
+        except OSError as exc:
+            self.app.show_error(str(exc))
+            return
         self.app.apply_config(desktop_config(demo=True))
 
     def export_backup(self) -> None:
@@ -433,6 +454,8 @@ class SettingsPage(Page):
         if not filename or not messagebox.askyesno(
             self.t("settings.restore"), self.t("settings.restoreWarning"), parent=self
         ):
+            return
+        if not self.app.confirm_leave_articles():
             return
 
         def work() -> dict[str, Any]:

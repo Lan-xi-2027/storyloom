@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-01
+
+First stable release. The desktop app becomes a complete local writing workbench with a rich-text editor.
+
+### Added
+
+- **Rich-text article editor (desktop).** Colour text from a quick palette or a custom colour picker, mark text red in one click, highlight passages, apply bold/italic/underline, and clear formatting. Undo/redo and font-size zoom (Ctrl +/−/0, Ctrl + mouse wheel) are available from the toolbar, the footer and the keyboard.
+- **Images in articles.** Insert a local picture (PNG, JPG, WEBP, GIF or BMP) or pick a generated image from the image library. Pictures are copied into the workspace, shown inline in the editor, stored as portable Markdown references inside the article and included in backups. A missing file stays as a readable placeholder instead of being lost.
+- **Find and replace.** Search inside the open article with all matches highlighted, jump between matches, replace the current match or replace all occurrences.
+- **Writing statistics and save state.** The editor shows word/character/image counts, the current font size and a saved/unsaved indicator; article metadata shows the format and last update time.
+- **Unsaved-change protection.** Switching articles or chapters, creating or importing articles, adding a chapter, saving settings, switching the demo workspace, restoring a backup and closing the app all ask to save or discard pending edits first (including title-only edits).
+- **Responsive editor toolbar.** The formatting toolbar reflows into rows that fit the window width, so it stays usable in narrow windows and at higher DPI.
+- **Refreshed desktop interface.** New colour palette, grouped sidebar with a redrawn brand mark and version chip, redesigned page headings, cards, buttons, selection/status colours and a cleaner article library with an empty-state hint.
+
+### Changed
+
+- **Portable rich markup.** Formatting is stored in article content as an HTML-like inline superset of Markdown (`<b>`, `<i>`, `<u>`, `<span style="color:…">`, `<span style="background-color:…">`, `![alt](images/articles/…)`). Plain text is unchanged, and AI writing, prompt generation, the creative agent and character extraction automatically receive readable text without markup.
+- Article images are stored under `data/images/articles/` and travel with full backup archives (nested image folders are accepted and restored).
+- Version 1.0.0; package metadata marks the project as production/stable.
+
+### Fixed
+
+- Saving a chapter keeps the chapter context, so later saves no longer overwrite the article body with the chapter text.
+- The creative agent no longer erases formatting or embedded images when replacing the full text of a formatted article or chapter; it reports the restriction and suggests appending or editing in the desktop editor.
+- Background failures (prompt generation, writing, character/relationship extraction and organisation) now restore disabled buttons and busy states instead of leaving the page stuck.
+- Cancelling a running image generation when closing the app or applying new settings finalises the image record as failed instead of leaving a permanent `running` row, and the image worker stops cleanly.
+- Demo and normal workspaces keep separate data directories when switching between demo and real providers in Settings.
+- Saving settings writes back to the explicit `--config` file instead of the default location.
+- Restoring a backup reloads the open article (and clears a stale editor if the node vanished); conflicting image files are overwritten so restored database paths show restored pictures; backups with a newer schema are rejected before the current database is replaced.
+- Undo/redo with an empty history no longer marks the article dirty; prompt scene count is validated to 1–12; an empty prompt run clears stale fields; a chapter/article deleted externally is reported instead of falsely confirming a save; style template export/save failures show an error; settings catch secret-storage errors; relation merges reload the open character profile.
+- The writing page no longer opens an unsaved-changes prompt for the hidden article page when saving a generated article.
+
 ## [0.8.3] - 2027-01-01
 
 ### Added

@@ -98,8 +98,8 @@ def _extract_staging(content: bytes, staging: Path) -> None:
                     "manifest.json",
                 }:
                     raise ValueError(f"Unexpected archive member: {info.filename}")
-                if path.parts[0] == "images" and len(path.parts) != 2:
-                    raise ValueError("Images must be stored directly under images/.")
+                if path.parts[0] == "images" and len(path.parts) < 2:
+                    raise ValueError("Images must be stored under images/.")
                 destination = safe_child(staging, info.filename)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(info) as source, destination.open("wb") as target:
@@ -120,14 +120,13 @@ def restore_archive(database: Database, content: bytes) -> dict[str, Any]:
         destination_images = database.data_dir / "images"
         if incoming_images.is_dir():
             destination_images.mkdir(exist_ok=True)
-            for source in incoming_images.iterdir():
-                if source.is_file():
-                    target = safe_child(destination_images, source.name)
-                    if target.exists():
-                        target = target.with_name(
-                            f"restored-{datetime.now(UTC).timestamp():.0f}-{source.name}"
-                        )
-                    shutil.copy2(source, target)
+            for source in sorted(incoming_images.rglob("*")):
+                if not source.is_file():
+                    continue
+                relative = source.relative_to(incoming_images).as_posix()
+                target = safe_child(destination_images, relative)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
         return {
             "ok": True,
             "restore_point": restore_point.name,

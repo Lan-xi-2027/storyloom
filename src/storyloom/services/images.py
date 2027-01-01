@@ -80,11 +80,12 @@ class ImageService:
                 ),
             )
             return {"image_ids": [image_id], "images": stored, "duration_ms": duration}
-        except Exception as exc:
+        except BaseException as exc:
             duration = round((time.perf_counter() - started) * 1000)
+            message = str(exc) or exc.__class__.__name__
             self.db.execute(
                 "UPDATE images SET status = 'failed', duration_ms = ?, error = ? WHERE id = ?",
-                (duration, str(exc)[:2000], image_id),
+                (duration, message[:2000], image_id),
             )
             raise
 

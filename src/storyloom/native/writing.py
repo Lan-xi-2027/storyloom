@@ -82,7 +82,6 @@ class WritingPage(Page):
         self.output.pack(fill="both", expand=True)
 
         instruction_card = Card(sidebar, padding=12)
-        instruction_card.pack(fill="x", pady=(0, 10))
         section_title(instruction_card.body, self.t("writing.instruction")).pack(
             anchor="w", pady=(0, 8)
         )
@@ -147,6 +146,7 @@ class WritingPage(Page):
             style="Accent.TButton",
             command=self.save_article,
         ).pack(fill="x")
+        instruction_card.pack(fill="x", pady=(0, 10))
         character_card.pack(fill="both", expand=True, pady=(0, 10))
 
     def on_show(self) -> None:
@@ -201,6 +201,7 @@ class WritingPage(Page):
             self.app.show_error(self.t("writing.empty"))
             return
         instruction = get_text(self.instruction)
+        mode = self.mode.get()
         profiles = self.selected_characters(instruction)
         self.cancel_event.clear()
         self.generating = True
@@ -212,9 +213,7 @@ class WritingPage(Page):
         self.app.set_status(self.t("common.working"))
 
         async def collect() -> None:
-            async for token in self.runtime.write(
-                self.mode.get(), source, instruction, characters=profiles
-            ):
+            async for token in self.runtime.write(mode, source, instruction, characters=profiles):
                 if self.cancel_event.is_set():
                     break
                 self._events.put((self._append_token, (token,)))
@@ -234,7 +233,7 @@ class WritingPage(Page):
                 else self.t("writing.done")
             )
 
-        self.run_background(work, done, busy=False)
+        self.run_background(work, done, busy=False, failed=lambda _exc: done(None))
 
     def _append_token(self, token: str) -> None:
         self._pending_tokens.append(token)

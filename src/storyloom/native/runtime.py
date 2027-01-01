@@ -298,13 +298,29 @@ class NativeRuntime:
     def restore_backup(self, content: bytes) -> dict[str, Any]:
         return restore_archive(self.database, content)
 
+    async def _cancel_image_tasks(self) -> None:
+        current = asyncio.current_task()
+        tasks = [
+            task
+            for task in asyncio.all_tasks(self._image_loop)
+            if task is not current and not task.done()
+        ]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     def close(self) -> None:
         if self._image_thread.is_alive():
+            future = asyncio.run_coroutine_threadsafe(self._cancel_image_tasks(), self._image_loop)
+            try:
+                future.result(timeout=8)
+            except Exception:
+                future.cancel()
             self._image_loop.call_soon_threadsafe(self._image_loop.stop)
             self._image_thread.join(timeout=10)
-        if self._image_thread.is_alive():
-            raise RuntimeError("The native image worker did not stop cleanly.")
-        self._image_loop.close()
+        if not self._image_thread.is_alive() and not self._image_loop.is_closed():
+            self._image_loop.close()
 
     @property
     def data_dir(self) -> Path:

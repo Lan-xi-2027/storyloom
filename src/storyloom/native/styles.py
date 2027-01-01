@@ -133,7 +133,11 @@ class StylesPage(Page):
         dialog = StyleDialog(self, style)
         self.wait_window(dialog)
         if dialog.result:
-            save_style(self.runtime.data_dir, dialog.result)
+            try:
+                save_style(self.runtime.data_dir, dialog.result)
+            except (OSError, ValueError) as exc:
+                self.app.show_error(str(exc))
+                return
             self.refresh()
             self.app.pages["prompts"].refresh_styles()
 
@@ -165,8 +169,11 @@ class StylesPage(Page):
         )
         if filename:
             fmt = "json" if filename.lower().endswith(".json") else "yaml"
-            content = export_style(StyleTemplate.model_validate(style), fmt)[0]
-            Path(filename).write_text(content, encoding="utf-8")
+            try:
+                content = export_style(StyleTemplate.model_validate(style), fmt)[0]
+                Path(filename).write_text(content, encoding="utf-8")
+            except (OSError, ValueError) as exc:
+                self.app.show_error(str(exc))
 
     def delete(self) -> None:
         style = self.selected()

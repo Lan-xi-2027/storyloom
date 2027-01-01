@@ -14,35 +14,39 @@ from typing import Any, ClassVar
 FONT_FAMILY = "Microsoft YaHei UI"
 
 COLORS = {
-    "background": "#f2f3f9",
+    "background": "#f3f4fb",
     "surface": "#ffffff",
-    "surface_alt": "#f7f8fd",
-    "surface_soft": "#eef0f8",
-    "sidebar": "#14152b",
-    "sidebar_hover": "#1e2042",
-    "sidebar_active": "#2c2f66",
-    "sidebar_text": "#d9dcf0",
-    "sidebar_muted": "#8e94ba",
-    "sidebar_line": "#262a4e",
-    "ink": "#191c36",
-    "muted": "#5d6482",
-    "subtle": "#969db8",
+    "surface_alt": "#f8f9fe",
+    "surface_soft": "#eef1fb",
+    "sidebar": "#13142e",
+    "sidebar_hover": "#1f2148",
+    "sidebar_active": "#2d3175",
+    "sidebar_text": "#dcDFF4",
+    "sidebar_muted": "#8f95bd",
+    "sidebar_line": "#282c55",
+    "ink": "#181b35",
+    "muted": "#5c6382",
+    "subtle": "#959cb9",
     "accent": "#5a58d6",
     "accent_hover": "#4a48c6",
     "accent_pressed": "#3e3cb4",
-    "accent_soft": "#eeedff",
+    "accent_soft": "#efeeff",
     "accent_ink": "#3a37b8",
-    "line": "#e4e7f1",
-    "line_strong": "#ccd2e3",
-    "card_shadow": "#e2e6f2",
+    "accent_2": "#0ea5a4",
+    "accent_2_soft": "#e2f7f6",
+    "gold": "#e4a578",
+    "gold_soft": "#fdf1e7",
+    "line": "#e5e8f4",
+    "line_strong": "#cbd1e4",
+    "card_shadow": "#dde2f1",
     "danger": "#d24747",
     "danger_hover": "#b93a3a",
     "danger_soft": "#fdeeee",
-    "success": "#17864a",
+    "success": "#16824a",
     "success_soft": "#e8f7ef",
     "warning": "#b45309",
     "warning_soft": "#fef3e2",
-    "selection": "#e3e0ff",
+    "selection": "#e4e1ff",
     "selection_ink": "#2c2a95",
 }
 
@@ -121,7 +125,7 @@ class Card(tk.Frame):
             highlightthickness=1,
             bd=0,
         )
-        self.surface.pack(fill="both", expand=True, pady=(0, 3))
+        self.surface.pack(fill="both", expand=True, pady=(0, 3), padx=(0, 1))
         self.body = tk.Frame(self.surface, background=COLORS["surface"])
         self.body.pack(fill="both", expand=True, padx=padding, pady=padding)
 
@@ -129,11 +133,51 @@ class Card(tk.Frame):
 def section_title(parent: tk.Misc, text: str) -> tk.Frame:
     """Card heading with a short accent bar to make sections easy to scan."""
     holder = tk.Frame(parent, background=COLORS["surface"])
-    tk.Frame(holder, background=COLORS["accent"], width=3, height=15).pack(
-        side="left", padx=(0, 8), pady=1
+    tk.Frame(holder, background=COLORS["accent"], width=3, height=14).pack(
+        side="left", padx=(0, 8), pady=2
     )
     ttk.Label(holder, text=text, style="CardTitle.TLabel").pack(side="left")
     return holder
+
+
+def round_rect(
+    canvas: tk.Canvas,
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    radius: float,
+    **kwargs: Any,
+) -> int:
+    """Draw a rounded rectangle (smoothed polygon) and return its item id."""
+    radius = max(0.0, min(radius, (x2 - x1) / 2, (y2 - y1) / 2))
+    points = [
+        x1 + radius,
+        y1,
+        x2 - radius,
+        y1,
+        x2,
+        y1,
+        x2,
+        y1 + radius,
+        x2,
+        y2 - radius,
+        x2,
+        y2,
+        x2 - radius,
+        y2,
+        x1 + radius,
+        y2,
+        x1,
+        y2,
+        x1,
+        y2 - radius,
+        x1,
+        y1 + radius,
+        x1,
+        y1,
+    ]
+    return canvas.create_polygon(points, smooth=True, splinesteps=16, **kwargs)
 
 
 class ScrollableFrame(tk.Frame):
@@ -369,7 +413,7 @@ class Page(ttk.Frame):
     """Base class for a native page that runs work off the UI thread."""
 
     def __init__(self, parent: tk.Misc, app: Any):
-        super().__init__(parent, padding=28, style="Page.TFrame")
+        super().__init__(parent, padding=26, style="Page.TFrame")
         self.app = app
         self.runtime = app.runtime
         self._events: queue.Queue[tuple[Callable[..., None], tuple[Any, ...]]] = queue.Queue()
@@ -386,13 +430,10 @@ class Page(ttk.Frame):
 
     def heading(self, title: str, subtitle: str) -> None:
         header = tk.Frame(self, background=COLORS["background"])
-        header.pack(fill="x", pady=(0, 18))
-        strip = tk.Frame(header, background=COLORS["accent"], width=4)
-        strip.pack(side="left", fill="y", padx=(0, 14))
-        texts = tk.Frame(header, background=COLORS["background"])
-        texts.pack(side="left", fill="x", expand=True)
-        ttk.Label(texts, text=title, style="Title.TLabel").pack(anchor="w")
-        ttk.Label(texts, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(4, 0))
+        header.pack(fill="x", pady=(0, 16))
+        tk.Frame(header, background=COLORS["accent"], width=30, height=3).pack(anchor="w")
+        ttk.Label(header, text=title, style="Title.TLabel").pack(anchor="w", pady=(7, 0))
+        ttk.Label(header, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(2, 0))
 
     def run_background(
         self,
@@ -400,6 +441,7 @@ class Page(ttk.Frame):
         done: Callable[[Any], None],
         *,
         busy: bool = True,
+        failed: Callable[[BaseException], None] | None = None,
     ) -> None:
         if busy:
             self.app.set_status(self.t("common.working"))
@@ -410,6 +452,8 @@ class Page(ttk.Frame):
                 result = work()
             except Exception as exc:
                 self._events.put((self.app.show_error, (str(exc),)))
+                if failed is not None:
+                    self._events.put((failed, (exc,)))
             else:
                 self._events.put((done, (result,)))
             finally:

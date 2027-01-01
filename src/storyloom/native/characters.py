@@ -341,6 +341,7 @@ class CharactersPage(Page):
             self._notify_relations()
             self.app.set_status(self.t("characters.saved"))
             return True
+        self.app.show_error(self.t("characters.missing"))
         return False
 
     def delete(self) -> None:
@@ -379,7 +380,9 @@ class CharactersPage(Page):
             self.organize_button.state(["!disabled"])
             self.apply_organize(result)
 
-        self.run_background(work, done)
+        self.run_background(
+            work, done, failed=lambda _exc: self.organize_button.state(["!disabled"])
+        )
 
     def apply_organize(self, result: dict[str, Any]) -> int:
         groups = list(result.get("groups") or [])
@@ -588,7 +591,9 @@ class CharactersPage(Page):
             self._notify_writing()
             self._report_batch(result)
 
-        self.run_background(work, done)
+        self.run_background(
+            work, done, failed=lambda _exc: self.extract_button.state(["!disabled"])
+        )
 
     def _report_batch(self, result: dict[str, Any]) -> None:
         title = self.t("characters.extract")

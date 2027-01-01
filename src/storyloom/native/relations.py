@@ -306,7 +306,9 @@ class RelationsPage(Page):
             self.app.set_status(message)
             messagebox.showinfo(self.t("relations.extract"), message, parent=self)
 
-        self.run_background(work, done)
+        self.run_background(
+            work, done, failed=lambda _exc: self.extract_button.state(["!disabled"])
+        )
 
     def organize_characters(self) -> None:
         self.organize_button.state(["disabled"])
@@ -319,7 +321,9 @@ class RelationsPage(Page):
             self.organize_button.state(["!disabled"])
             self.apply_organize(result)
 
-        self.run_background(work, done)
+        self.run_background(
+            work, done, failed=lambda _exc: self.organize_button.state(["!disabled"])
+        )
 
     def apply_organize(self, result: dict[str, Any]) -> int:
         groups = list(result.get("groups") or [])
@@ -491,7 +495,11 @@ class RelationsPage(Page):
         self.app.set_status(self.t("relations.deleted"))
 
     def _notify_pages(self) -> None:
-        self.app.pages["characters"].refresh_list()
+        characters = self.app.pages["characters"]
+        characters.refresh_list()
+        reload_current = getattr(characters, "reload_current", None)
+        if callable(reload_current):
+            reload_current()
         writing = self.app.pages.get("writing")
         if writing is not None:
             writing.refresh_characters()

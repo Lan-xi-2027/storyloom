@@ -26,6 +26,7 @@ from storyloom.services.characters import (
 )
 from storyloom.services.images import ImageService
 from storyloom.services.promptlab import PromptService, generate_scenes
+from storyloom.services.richtext import has_rich_markup, plain_text
 from storyloom.services.web_search import search_nicknames
 
 MAX_AGENT_STEPS = 12
@@ -393,10 +394,10 @@ def _truncate(text: str, limit: int) -> str:
 
 
 def _clip_article(article: dict[str, Any]) -> dict[str, Any]:
-    content = str(article.get("content") or "")
+    content = plain_text(str(article.get("content") or ""))
     chapters = []
     for chapter in (article.get("chapters") or [])[:50]:
-        chapter_content = str(chapter.get("content") or "")
+        chapter_content = plain_text(str(chapter.get("content") or ""))
         chapters.append(
             {
                 "id": chapter["id"],
@@ -513,7 +514,7 @@ class AgentToolbox:
         }
         compact: list[dict[str, Any]] = []
         for row in rows:
-            excerpt = " ".join(str(row.get("excerpt") or "").split())
+            excerpt = " ".join(plain_text(str(row.get("excerpt") or "")).split())
             compact.append(
                 {
                     "id": int(row["id"]),
@@ -548,7 +549,7 @@ class AgentToolbox:
         chapter = self.database.fetch_one("SELECT * FROM chapters WHERE id = ?", (chapter_id,))
         if chapter is None:
             raise ValueError(f"Chapter {chapter_id} was not found.")
-        content = str(chapter.get("content") or "")
+        content = plain_text(str(chapter.get("content") or ""))
         return {
             "chapter": {
                 "id": int(chapter["id"]),
@@ -579,6 +580,16 @@ class AgentToolbox:
                 raise ValueError("'title' must not be empty.")
             if len(title) > 300:
                 raise ValueError("'title' is too long (limit 300 characters).")
+        if content is not None:
+            existing = self.articles.get(article_id)
+            if existing is None:
+                raise ValueError(f"Article {article_id} was not found.")
+            if has_rich_markup(str(existing.get("content") or "")) and not has_rich_markup(content):
+                raise ValueError(
+                    "This article uses rich formatting or embedded images; replacing the whole "
+                    "content would remove them. Use append_to_article to add text, or edit the "
+                    "article in the desktop editor to keep its formatting."
+                )
         updated = self.articles.update(article_id, title, content)
         if updated is None:
             raise ValueError(f"Article {article_id} was not found.")
@@ -634,6 +645,17 @@ class AgentToolbox:
                 raise ValueError("'title' must not be empty.")
             if len(title) > 300:
                 raise ValueError("'title' is too long (limit 300 characters).")
+        if content is not None:
+            existing = self.database.fetch_one(
+                "SELECT content FROM chapters WHERE id = ?", (chapter_id,)
+            )
+            if existing is None:
+                raise ValueError(f"Chapter {chapter_id} was not found.")
+            if has_rich_markup(str(existing.get("content") or "")) and not has_rich_markup(content):
+                raise ValueError(
+                    "This chapter uses rich formatting or embedded images; replacing the whole "
+                    "content would remove them. Edit it in the desktop editor to keep formatting."
+                )
         chapter = self.articles.update_chapter(chapter_id, title, content)
         if chapter is None:
             raise ValueError(f"Chapter {chapter_id} was not found.")
@@ -1068,12 +1090,12 @@ def _article_context(article: dict[str, Any]) -> str:
         )
         suffix = "" if len(chapters) <= MAX_CHAPTER_TITLES else f"; … {len(chapters)} total"
         lines.append(f"Chapters: {described}{suffix}")
-    body = str(article.get("content") or "").strip()
+    body = plain_text(str(article.get("content") or "")).strip()
     if body:
         lines.append(f"Body preview: {_truncate(body, ARTICLE_CONTEXT_CHARS)}")
     elif chapters:
         first = chapters[0]
-        chapter_body = str(first.get("content") or "").strip()
+        chapter_body = plain_text(str(first.get("content") or "")).strip()
         if chapter_body:
             lines.append(
                 f"Chapter 1 preview [chapter_id={first['id']}]: "

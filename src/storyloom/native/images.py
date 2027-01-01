@@ -126,7 +126,7 @@ class ImagesPage(Page):
             try:
                 with Image.open(path) as source:
                     source.thumbnail((480, 340))
-                    self.preview_image = ImageTk.PhotoImage(source.copy())
+                    self.preview_image = ImageTk.PhotoImage(source.copy(), master=self.preview)
                 self.preview.configure(image=self.preview_image, text="")
             except (OSError, tk.TclError):
                 self.preview.configure(image="", text=path.name)

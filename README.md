@@ -19,7 +19,7 @@
 - **Relationship network:** a new desktop and web page renders characters as an interactive graph of labeled relationships; add, edit or delete edges by hand, or let AI map them from the stored character profiles (AI edges refresh on each run, manual edges stay).
 - **AI organize characters:** one action reviews the whole roster for duplicate profiles and proposes merges (for example 阿绫 into 乐正绫, 天依 into 洛天依) with reasons; you confirm before anything changes. The prompts keep different people apart (乐正绫 vs 洛天依; 蓝晞, 蓝晓 and 蓝汐 stay separate), and optionally look up simple nickname facts online (can be turned off).
 - **Quick provider setup (desktop):** local (Ollama, LM Studio, llama.cpp) and commercial (OpenAI, DeepSeek, Moonshot, OpenRouter, SiliconFlow, DashScope, Zhipu, Anthropic) presets, one-click model-list fetch, and DPAPI-encrypted key storage.
-- **Prompt workshop:** generate multiple visual scenes in one request; strict JSON validation and one automatic repair attempt.
+- **Prompt workshop:** generate multiple visual scenes in one request as long, professional prompt bundles grounded in the passage (composition, camera, character appearance and outfit, setting, lighting, colour and style), with character profiles injected for consistency; strict JSON validation and one automatic repair attempt.
 - **Editable three-part prompts:** positive, negative, and style fields; weighted-tag preservation, deduplication, and non-destructive length warnings.
 - **Bilingual workflow:** English prompts are authoritative and are the only prompt text sent to image generation; Chinese references can be hidden or omitted from exports.
 - **Style presets:** five generic built-in styles plus user-defined YAML/JSON templates.

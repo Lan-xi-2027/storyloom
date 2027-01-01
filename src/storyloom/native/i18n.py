@@ -420,8 +420,8 @@ TEXT = {
     ),
     "relations.selected": ("Selected {name}.", "已选中 {name}。"),
     "prompts.subtitle": (
-        "Turn prose into editable English prompts with Chinese references.",
-        "将正文转换为可编辑英文提示词，并保留中文对照。",
+        "Turn prose into long, professional, editable English prompts with Chinese references.",
+        "将正文转换为大体量、专业级的可编辑英文提示词，并保留中文对照。",
     ),
     "prompts.source": ("Story or scene source", "故事或场景原文"),
     "prompts.style": ("Style template", "风格模板"),

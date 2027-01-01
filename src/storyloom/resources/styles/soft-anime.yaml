@@ -2,7 +2,18 @@ id: soft-anime
 name: 日系柔光
 name_en: Soft Anime Light
 description: Gentle anime illustration with diffuse light and delicate color transitions.
-style: anime illustration, soft diffused lighting, delicate linework, gentle color palette, atmospheric background
-positive: expressive eyes, clean composition, subtle rim light, detailed environment
-negative: photorealistic, harsh contrast, text, watermark, logo, blurry, extra limbs, malformed hands
-notes: Suitable for quiet character moments and slice-of-life scenes.
+style: >-
+  soft-lit Japanese anime illustration: delicate variable linework with fine
+  tapered strokes, luminous cel-inspired shading blended with gentle painterly
+  gradients, diffuse atmospheric light, delicate colour transitions, pastel and
+  airy palette, expressive eyes with layered highlights, detailed hand-painted
+  background, quiet cinematic mood.
+positive: >-
+  expressive eyes, clean readable composition, subtle rim light, detailed
+  environment, soft bloom, airy colour transitions, intricate hair strands,
+  gentle shadows, on-model character design, polished digital painting
+negative: >-
+  photorealistic, harsh contrast, heavy black outlines, muddy colours, 3d render
+  look, text, watermark, logo, blurry, lowres, extra limbs, malformed hands
+notes: >-
+  Suitable for quiet character moments and slice-of-life scenes.

@@ -135,7 +135,7 @@ class PromptlabConfig(BaseModel):
 
     output_language: Literal["en"] = "en"
     translation_language: str = "zh-CN"
-    max_tokens_warn: int = Field(default=75, ge=1)
+    max_tokens_warn: int = Field(default=600, ge=1)
     show_translation: bool = True
 
 

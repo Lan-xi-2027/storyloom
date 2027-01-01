@@ -2,7 +2,20 @@ id: cinematic-realism
 name: 写实电影感
 name_en: Cinematic Realism
 description: Grounded cinematic photography with natural texture and dramatic lighting.
-style: cinematic film still, realistic textures, natural skin detail, dramatic lighting, shallow depth of field, anamorphic composition
-positive: detailed environment, motivated light, subtle film grain, atmospheric perspective
-negative: cartoon, anime, plastic skin, oversaturated, text, watermark, logo, blurry, extra limbs
-notes: Designed for grounded drama, travel, and environmental storytelling.
+style: >-
+  cinematic film still photography: physically based natural lighting, realistic
+  textures and materials, fine skin detail, motivated practical light sources,
+  shallow depth of field with creamy bokeh, anamorphic widescreen composition,
+  subtle film grain, restrained filmic colour grading, atmospheric perspective,
+  professional colourist finish.
+positive: >-
+  detailed environment, motivated key light, soft rim light, atmospheric haze,
+  natural textures, subtle film grain, layered composition, strong depth cues,
+  natural skin, lived-in props, rich micro-detail, polished colour grading
+negative: >-
+  cartoon, anime, plastic skin, oversaturated colours, harsh flash, flat
+  lighting, 3d render look, text, watermark, logo, blurry, lowres, extra limbs,
+  deformed hands, bad perspective
+notes: >-
+  Designed for grounded drama, travel and environmental storytelling; keep
+  lighting and colour temperature consistent across scenes.

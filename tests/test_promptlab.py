@@ -13,7 +13,13 @@ from storyloom.promptlab.assemble import (
 from storyloom.promptlab.json_repair import repair_json
 from storyloom.promptlab.styles import load_builtin_styles, parse_style
 from storyloom.providers.llm.demo import DemoLLMProvider
-from storyloom.services.promptlab import generate_scenes
+from storyloom.services.promptlab import (
+    PROMPT_GENERATION_MAX_TOKENS,
+    PROMPT_SCENES_PER_CALL,
+    build_messages,
+    generate_scenes,
+    mentioned_characters,
+)
 from tests.test_bootstrap import demo_config
 
 
@@ -141,7 +147,7 @@ def test_prompt_generation_retries_empty_reasoning_reply_with_json_mode():
         assert len(scenes) == 1
         assert len(provider.calls) == 2
         assert provider.calls[0]["json_mode"] is True
-        assert provider.calls[0]["max_tokens"] is None
+        assert provider.calls[0]["max_tokens"] == PROMPT_GENERATION_MAX_TOKENS
         assert provider.calls[1]["json_mode"] is True
         retry_roles = [message["role"] for message in provider.calls[1]["messages"]]
         assert retry_roles[-2:] == ["assistant", "user"]
@@ -176,3 +182,128 @@ def test_prompt_generation_reports_readable_error_after_two_empty_replies():
 def test_json_repair_explains_empty_response():
     with pytest.raises(ValueError, match="empty response"):
         repair_json("   ")
+
+
+def test_build_messages_requests_professional_detail_and_character_profiles():
+    style = load_builtin_styles()[0]
+    characters = [
+        {
+            "id": 1,
+            "name": "蓝晞",
+            "aliases": "蓝晞姐",
+            "appearance": "银白偏淡蓝长直发, 琥珀金瞳",
+            "outfit": "浅蓝连帽拉链外套, 白衬衫, 黄色领带",
+        },
+        {"id": 2, "name": "路人", "aliases": "", "appearance": "正文没有出现的人"},
+    ]
+    source = "蓝晞举着盾护着蓝汐"
+    messages = build_messages(
+        source,
+        style,
+        2,
+        characters=mentioned_characters(source, characters),
+    )
+    system = messages[0]["content"]
+    user = messages[1]["content"]
+    assert "180-320 words" in system
+    assert "Never answer with a short tag list" in system
+    assert "positive_zh" in system
+    assert "Generate 2 distinct scenes" in user
+    assert "蓝晞" in user
+    assert "银白偏淡蓝长直发" in user
+    assert "浅蓝连帽拉链外套" in user
+    assert "路人" not in user
+    assert '"minLength": 800' in user
+
+
+def test_mentioned_characters_matches_names_and_multi_character_aliases():
+    characters = [
+        {"id": 1, "name": "蓝晞", "aliases": "蓝晞姐,姐"},
+        {"id": 2, "name": "Mara", "aliases": "小玛"},
+    ]
+    assert [item["id"] for item in mentioned_characters("姐姐走过来了", characters)] == []
+    assert [item["id"] for item in mentioned_characters("蓝晞姐举盾", characters)] == [1]
+    assert [item["id"] for item in mentioned_characters("mara waits", characters)] == [2]
+
+
+def test_generate_scenes_retries_short_prompts_with_detail_feedback():
+    import asyncio
+
+    from storyloom.demo import demo_scenes
+
+    class ShortThenLongProvider:
+        def __init__(self):
+            self.calls: list[list[dict]] = []
+
+        async def chat(self, messages, *, stream=True, max_tokens=None):
+            self.calls.append(list(messages))
+            payload = demo_scenes("Generate 1")
+            if len(self.calls) == 1:
+                payload["scenes"][0]["positive_en"] = "a short tag list, soft light"
+            return json.dumps(payload)
+
+    async def run():
+        provider = ShortThenLongProvider()
+        scenes = await generate_scenes(provider, "A station.", load_builtin_styles()[0], 1)
+        assert len(scenes) == 1
+        assert len(provider.calls) == 2
+        feedback = provider.calls[1][-1]["content"]
+        assert "positive_en" in feedback
+        assert "professional minimum" in feedback
+
+    asyncio.run(run())
+
+
+def test_generate_scenes_batches_large_requests_and_renumbers():
+    import asyncio
+
+    from storyloom.demo import demo_scenes
+
+    class CountingProvider:
+        def __init__(self):
+            self.calls = 0
+
+        async def chat(self, messages, *, stream=True, max_tokens=None):
+            self.calls += 1
+            prompt = "\n".join(str(message["content"]) for message in messages)
+            return json.dumps(demo_scenes(prompt))
+
+    async def run():
+        provider = CountingProvider()
+        count = PROMPT_SCENES_PER_CALL + 1
+        scenes = await generate_scenes(provider, "A station.", load_builtin_styles()[0], count)
+        assert [scene.scene_index for scene in scenes] == list(range(1, count + 1))
+        expected_calls = (count + PROMPT_SCENES_PER_CALL - 1) // PROMPT_SCENES_PER_CALL
+        assert provider.calls == expected_calls
+
+    asyncio.run(run())
+
+
+def test_generate_scenes_rejects_cjk_in_english_fields_then_repairs():
+    import asyncio
+
+    from storyloom.demo import demo_scenes
+
+    class CjkThenEnglishProvider:
+        def __init__(self):
+            self.calls: list[list[dict]] = []
+
+        async def chat(self, messages, *, stream=True, max_tokens=None):
+            self.calls.append(list(messages))
+            payload = demo_scenes("Generate 1")
+            if len(self.calls) == 1:
+                payload["scenes"][0]["positive_en"] = (
+                    "蓝晞站在站台, " + payload["scenes"][0]["positive_en"]
+                )
+            return json.dumps(payload)
+
+    async def run():
+        provider = CjkThenEnglishProvider()
+        scenes = await generate_scenes(provider, "蓝晞", load_builtin_styles()[0], 1)
+        assert len(scenes) == 1
+        assert len(provider.calls) == 2
+        feedback = provider.calls[1][-1]["content"]
+        assert "English prompts must be English only" in feedback
+        assert "romanize" in feedback.lower()
+
+    asyncio.run(run())

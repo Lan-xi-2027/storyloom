@@ -107,13 +107,18 @@ async def generate(payload: GenerateInput, request: Request) -> dict:
     style = get_style(config.data_dir, payload.style_id)
     if not style:
         raise HTTPException(status_code=404, detail="Style not found.")
+    service = PromptService(request.app.state.database, config)
     try:
         scenes = await generate_scenes(
-            create_llm(config.llm), payload.source, style, payload.scene_count
+            create_llm(config.llm),
+            payload.source,
+            style,
+            payload.scene_count,
+            characters=service.reference_characters(payload.source),
         )
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    return PromptService(request.app.state.database, config).persist(
+    return service.persist(
         payload.source,
         style,
         scenes,

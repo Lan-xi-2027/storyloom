@@ -62,7 +62,7 @@
   "writing.empty": "生成文本将在这里显示。",
   "writing.cancelled": "生成已中断。",
   "promptlab.title": "生图提示词工坊",
-  "promptlab.subtitle": "把文章片段转为可编辑的正面、负面和风格提示词。英文用于生图，中文仅供对照。",
+  "promptlab.subtitle": "把文章片段转为大体量、专业级的正面、负面和风格提示词：详细还原人物外观、服装、动作、场景、光影与镜头。英文用于生图，中文仅供对照。",
   "promptlab.style": "风格模板",
   "promptlab.scenes": "画面数量",
   "promptlab.size": "画幅",

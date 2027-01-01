@@ -42,5 +42,5 @@ sampler = "Euler a"
 [promptlab]
 output_language = "en" # English is authoritative and is sent to image backends.
 translation_language = "zh-CN" # References only; independent from interface language.
-max_tokens_warn = 75 # Advisory length warning; never silently truncates.
+max_tokens_warn = 600 # Advisory length warning; never silently truncates. Long professional prompts are expected.
 show_translation = true

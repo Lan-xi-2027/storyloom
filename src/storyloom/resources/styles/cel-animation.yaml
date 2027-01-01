@@ -2,7 +2,22 @@ id: cel-animation
 name: 赛璐璐动画
 name_en: Cel Animation
 description: Crisp animation cels with clean contours and controlled color shapes.
-style: cel animation, clean line art, flat colors, limited shading, dynamic composition, hand-painted background
-positive: expressive silhouette, clear focal point, consistent anatomy
-negative: photorealistic skin, painterly texture, text, watermark, logo, blurry, deformed hands
-notes: Useful for action poses and storyboard-like frames.
+style: >-
+  2D cel animation in the tradition of hand-drawn anime feature films: crisp clean
+  line art with confident, consistent contours, flat areas of cel colour with
+  carefully controlled two-tone shadow shapes, limited soft shading and subtle
+  gradients, expressive character silhouettes, painted background art with
+  hand-brushed foliage and architecture, deliberate colour design, dynamic
+  key-frame composition.
+positive: >-
+  expressive silhouette, clear focal point, consistent anatomy, steady line
+  weight, crisp edges, readable staging, layered foreground and background,
+  background painted with rich brush texture, subtle rim light, restrained
+  colour script, strong pose language, on-model character detail
+negative: >-
+  photorealistic skin, 3d render, painterly oil texture, airbrushed gradients,
+  muddy colours, sketchy construction lines, text, watermark, logo, blurry,
+  lowres, deformed hands, extra limbs
+notes: >-
+  Useful for action poses and storyboard-like frames; keep line weight, cel
+  shading and character proportions consistent across scenes.

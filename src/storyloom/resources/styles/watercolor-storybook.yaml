@@ -2,7 +2,19 @@ id: watercolor-storybook
 name: 水彩绘本
 name_en: Watercolor Storybook
 description: Traditional watercolor textures and whimsical editorial illustration.
-style: watercolor storybook illustration, visible paper texture, soft pigment blooms, hand-painted, whimsical composition
-positive: expressive characters, layered washes, warm natural palette, delicate details
-negative: photorealistic, 3d render, glossy plastic, text, watermark, logo, muddy colors
-notes: Suitable for fables, memories, and gentle fantasy.
+style: >-
+  traditional watercolour storybook illustration: visible cold-press paper
+  texture, soft pigment blooms and wet-on-wet washes, granulating colour, loose
+  hand-inked contours, layered transparent glazes, whimsical storybook
+  composition, warm natural palette, gentle negative space, editorial picture-book
+  finish.
+positive: >-
+  expressive characters, layered washes, warm natural palette, delicate details,
+  paper texture, soft edges, clean hand-lettered-free composition, gentle colour
+  bleeding, charming environment detail, balanced negative space
+negative: >-
+  photorealistic, 3d render, glossy plastic, digital vector flatness, muddy
+  colours, harsh outlines, text, watermark, logo, blurry, extra limbs, deformed
+  hands
+notes: >-
+  Suitable for fables, memories and gentle fantasy.

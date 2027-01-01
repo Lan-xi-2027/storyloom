@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.2] - 2027-01-01
+
+### Added
+
+- **Professional-grade image prompts from article text.** The prompt workshop and the creative agent's `draft_image_prompts` tool now ask the model for a large, production-ready prompt bundle per scene instead of a few tags: `positive_en` of about 180-320 words covering composition and camera, every character (age, build, hair, eyes, face, expression, pose, accessories and exact outfit), setting, lighting, colour, mood and motion, style and finish; a thorough `negative_en` with 20+ items; a 70-120 word `style_en`; and complete Simplified Chinese translations. Short tag lists are rejected and retried once with explicit detail feedback.
+- **Character profiles in prompt generation.** Characters whose name or a multi-character alias appears in the source text contribute their role, age, gender, appearance, outfit and summary, so generated prompts keep recognised characters consistent. CJK names are romanized in the English fields and keep their original script in the Chinese fields, `source_quote` and `notes`.
+- **Long-prompt output budget and batching.** Scene generation requests an 8k output budget and splits requests larger than three scenes into batches, so long professional prompts are not truncated; the five built-in style templates were rewritten as full professional descriptors.
+
+### Changed
+
+- **The final assembled prompt** now puts the detailed scene prompt before the style descriptor, so image backends that weight early tokens keep the subject, action and composition first.
+- **Length warning threshold.** The advisory `promptlab.max_tokens_warn` default is now 600 (previously 75), since professional prompts are intentionally long; prompts are still never truncated.
+
+### Fixed
+
+- **English prompts no longer contain Chinese names or text.** The validator rejects CJK characters in `positive_en`, `negative_en` and `style_en` and the automatic repair pass asks for romanized names instead.
+
 ## [0.8.1] - 2026-12-31
 
 ### Fixed

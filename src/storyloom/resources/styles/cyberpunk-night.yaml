@@ -2,7 +2,19 @@ id: cyberpunk-night
 name: 赛博夜景
 name_en: Cyberpunk Night
 description: Rainy speculative-city scenes with neon accents and deep shadows.
-style: cyberpunk concept art, rainy futuristic city, neon accents, deep shadows, cinematic wide shot, volumetric haze
-positive: wet street reflections, layered architecture, atmospheric depth, intricate signage without readable text
-negative: daylight, flat lighting, low detail, text, watermark, logo, blurry, oversaturated
-notes: A generic urban science-fiction style with no franchise-specific elements.
+style: >-
+  cyberpunk concept art of a rainy near-future city at night: layered architecture
+  with dense detail, neon signage without readable words, deep inky shadows and
+  cyan-magenta accents, wet reflective streets, volumetric haze and light beams,
+  dramatic wide-angle cinematic composition, intricate machinery and cables,
+  painterly digital rendering with clean structure and rich atmosphere.
+positive: >-
+  wet street reflections, layered architecture, atmospheric depth, intricate
+  signage without readable text, neon glow bouncing off surfaces, steam vents,
+  dangling cables, strong foreground framing, moody colour contrast, detailed
+  background cityscape
+negative: >-
+  daylight, flat lighting, low detail, plain empty background, text, watermark,
+  logo, blurry, lowres, oversaturated, deformed hands, extra limbs
+notes: >-
+  A generic urban science-fiction style with no franchise-specific elements.

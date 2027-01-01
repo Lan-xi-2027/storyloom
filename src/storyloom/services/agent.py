@@ -915,7 +915,13 @@ class AgentToolbox:
             raise ValueError(f"Style '{style_id}' was not found. Call list_style_templates first.")
         article_id = _optional_int(args, "article_id")
         chapter_id = _optional_int(args, "chapter_id")
-        scenes = await generate_scenes(self.provider, source, style, scene_count)
+        scenes = await generate_scenes(
+            self.provider,
+            source,
+            style,
+            scene_count,
+            characters=self.prompts.reference_characters(source),
+        )
         run = self.prompts.persist(
             source, style, scenes, article_id, chapter_id, width, height, False
         )

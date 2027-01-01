@@ -207,7 +207,12 @@ class NativeRuntime:
         style = get_style(self.config.data_dir, style_id)
         if style is None:
             raise ValueError("Style not found.")
-        scenes = self.run_async(generate_scenes(create_llm(self.config.llm), source, style, count))
+        characters = self.prompts.reference_characters(source)
+        scenes = self.run_async(
+            generate_scenes(
+                create_llm(self.config.llm), source, style, count, characters=characters
+            )
+        )
         return self.prompts.persist(
             source, style, scenes, article_id, None, width, height, create_image
         )

@@ -62,7 +62,7 @@
   "writing.empty": "Generated text will appear here.",
   "writing.cancelled": "Generation stopped.",
   "promptlab.title": "Image-prompt workshop",
-  "promptlab.subtitle": "Turn prose into editable positive, negative, and style prompts. English is sent to image backends; Chinese is only a reference.",
+  "promptlab.subtitle": "Turn an article passage into long, professional positive, negative and style prompts that detail characters, outfits, action, setting, lighting and camera. English is sent to image backends; Chinese is only a reference.",
   "promptlab.style": "Style template",
   "promptlab.scenes": "Number of scenes",
   "promptlab.size": "Image size",

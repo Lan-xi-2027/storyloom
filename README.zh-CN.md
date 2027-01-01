@@ -1,18 +1,20 @@
 # StoryLoom
 
-**本地优先写作工作台：带富文本编辑器（字体颜色、标红、高亮、插入图片）的文章库、AI 续写/改写、可读写文章并直接出图的创作 Agent、从文章提取的角色档案、正面/负面/风格三联生图提示词工坊。英文提示词为准、中文可选对照，支持自建风格模板，也可选择本地生图后端。单机、单用户、无账号、无遥测。**
+**本地优先写作工作台：带富文本编辑器（字体颜色、标红、高亮、插入图片）的文章库、AI 续写/改写、可读写文章并直接出图的创作 Agent、从文章提取的角色档案、正面/负面/风格三联生图提示词工坊，以及按本机配置推荐、下载本地生图模型并接入 ComfyUI 的「本地生图」部署助手。英文提示词为准、中文可选对照，支持自建风格模板，也可选择本地或 API 生图后端。单机、单用户、无账号、无遥测。**
 
 [English](README.md) · MIT 许可证 · Python 3.10+ · FastAPI + SQLite + 原生 HTML/CSS/JS
 
-> v1.0.0 首个稳定版本。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
+> v2.0.0：新增「本地生图」部署助手（体检本机配置 → 推荐模型 → 后台下载 → 一键接入并测试 ComfyUI）。默认仅监听 `127.0.0.1`；暴露到其他地址前请阅读安全说明。
 
 ![StoryLoom 1.0 富文本文章编辑器](docs/screenshot.png)
+
+![StoryLoom 2.0 本地生图部署助手](docs/screenshot-localgen.png)
 
 ## 功能
 
 - 文章库与富文本编辑器：新建、搜索、阅读、编辑、章节管理；支持粘贴文本、Markdown、TXT、DOCX/DOCM 的单篇与批量导入，无需额外安装依赖。桌面端编辑器支持字体颜色、一键标红、高亮、加粗/斜体/下划线、清除格式、查找替换、从本地或图片库内嵌图片、字数/字符/图片统计、字号缩放与未保存修改保护。
 - AI 写作：通过 OpenAI 兼容或 Anthropic 接口续写/改写，SSE 流式输出，可随时中断；可多选角色档案或用 `@名字` 在写作时引用。
-- AI 创作助手（Agent）：桌面版与 Web 版新增对话页。它能自主调用工具：搜索/阅读/新建/修改文章与章节、新建或修改角色档案与关系、把段落转成双语生图提示词并直接调用已配置的 ComfyUI/A1111 后端出图。修改成功后桌面端会自动刷新受影响的页面。会话自动保存，工具调用与生成的图片实时显示在对话里；支持带工具调用的 OpenAI 兼容 / Anthropic 模型，也提供确定性的离线演示链路。
+- AI 创作助手（Agent）：桌面版与 Web 版新增对话页。它能自主调用工具：搜索/阅读/新建/修改文章与章节、新建或修改角色档案与关系、把段落转成双语生图提示词并直接调用已配置的 ComfyUI/A1111 后端出图，也能体检本机硬件、推荐并下载本地生图模型、接入并测试 ComfyUI 后端。修改成功后桌面端会自动刷新受影响的页面。会话自动保存，工具调用与生成的图片实时显示在对话里；支持带工具调用的 OpenAI 兼容 / Anthropic 模型，也提供确定性的离线演示链路。
 - 角色档案：用已配置的模型从一篇文章、多篇勾选文章或全部文章里批量提取详细角色档案（年龄、性别、外貌、服装设定、性格、背景、关系、常用语、说话风格等），可手动编辑；写作页一键带入提示。
 - 关系网：桌面版与 Web 版新增「关系网」页，用可交互的图形展示角色之间带标签的关系，可手动添加/修改/删除，也可让 AI 根据角色档案识别关系（AI 关系会整体刷新，手动关系保留）。
 - AI 整理角色：一键让 AI 审查全部角色档案并给出重复/别名合并建议（例如阿绫 → 乐正绫、天依 → 洛天依），先展示每组理由再由你确认；明确区分乐正绫与洛天依、蓝晞/蓝晓/蓝汐等不同人物，允许联网查询简单的角色昵称资料（可关闭）。
@@ -23,6 +25,7 @@
 - 双语工作流：英文用于生图，中文仅供对照，可隐藏或在导出时排除。
 - 风格模板：内置六个通用风格（含「暖光夜话」——暖灯室内夜景的日系插画），支持自建 YAML/JSON 模板。
 - 生图后端：仅提示词、ComfyUI、A1111 兼容服务（含 Forge、SD.Next）以及 OpenAI 兼容图像 API；自动探测本机正在运行的 ComfyUI/A1111；后台队列、失败重试、历史元数据。
+- 本地生图部署助手（桌面版 2.0 新增）：新增「本地生图」页，四步完成本机部署——检测 GPU/显存/内存/CPU/磁盘；从内置的 7 个已核实模型中推荐这台电脑能运行的最好模型，并列出其余选项与不兼容原因；一键后台下载（4–17 GB，断点续传、hf-mirror 与本地代理回退、进度/速度/剩余时间/取消、SHA-256 校验，始终提供手动下载链接）；自动发现本机 ComfyUI 安装、启动服务、写入模型与工作流配置，自检并测试出图。只接受内置目录模型与已发现的 ComfyUI 安装，不接受任意 URL、路径或命令。
 - 可移植备份：数据库、图片和脱敏配置打包为 ZIP；校验后恢复，自动保留恢复点。
 - 离线 demo：通用虚构文章与本地假提供器，无 Key、无外网请求即可体验。
 - 无 Node 构建链、无 CDN、无在线字体、无账号、无统计、无自动更新。
@@ -32,9 +35,9 @@
 
 ### Windows 桌面软件（无需 Python）
 
-1. 下载并解压 [`StoryLoom-1.0.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v1.0.0/StoryLoom-1.0.0-windows-x64-portable.zip)。
+1. 下载并解压 [`StoryLoom-2.0.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v2.0.0/StoryLoom-2.0.0-windows-x64-portable.zip)。
 2. 双击 `StoryLoom.exe`，整个 `StoryLoom` 文件夹需要一起保留。
-3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或选择服务预设、拉取模型列表、填写并保存一次 API Key。
+3. 文章库会直接打开；如需免 Key 体验，选择“设置 → 使用离线演示”，或选择服务预设、拉取模型列表、填写并保存一次 API Key。想在本机出图，打开左侧「本地生图」页即可体检、推荐、下载并接入 ComfyUI。
 
 这是 Windows 10/11 x64 原生免安装版，使用 Tk 桌面控件，不启动网页服务、不打开浏览器，也不依赖 WebView2 或 Node。关闭窗口会结束后台任务并退出。配置、文章、角色档案和图片位于 `%LOCALAPPDATA%\StoryLoom`；演示数据单独放在 `demo-data`，不会覆盖正式数据。在设置页填写的 API Key 会用 Windows DPAPI 加密保存在 `%LOCALAPPDATA%\StoryLoom\credentials.json`，不会写进 `config.toml` 或备份。移动 EXE 或解压目录不影响数据。未签名程序可能触发 SmartScreen，请只运行可信来源的构建，发布者可按 `docs/DESKTOP.md` 自行构建。
 
@@ -161,6 +164,29 @@ model = "" # 可留空自动匹配本地模型；也可写 checkpoint 文件名�
 
 在桌面版「设置 → 生图服务」里可以直接填后端地址、浏览选择工作流 JSON、填写模型（可留空）、勾选「自动探测本机生图后端」，并单独点击「测试生图后端」。后端为 `none` 且 `auto_detect = true` 时，StoryLoom 会在启动和生图前探测 `127.0.0.1:8188`（ComfyUI）与 `127.0.0.1:7860`（A1111/Forge/SD.Next），自动启用第一个可用的后端并写回 `config.toml`；设为 `auto_detect = false` 可彻底关闭生图。
 
+### 本地生图部署助手（v2.0 新增）
+
+桌面版左侧新增「本地生图」页，按本机配置把本地生图从零跑通，固定四步：
+
+1. **体检**：自动读取 GPU 名称、显存、内存、CPU 与目标磁盘的可用空间；如果本机 ComfyUI 正在运行，会用它的 `/system_stats` 校准显存与内存。
+2. **推荐**：从内置的 7 个已核实模型里，按「能流畅运行 / 能运行 / 显存或内存不足 / 磁盘不足 / 仅 CPU」逐项评估，推荐这台电脑能运行的质量最高的模型（例如 8 GB 显存 → Animagine XL 4.0 Opt，12 GB → FLUX.1 schnell，16 GB → FLUX.1 dev），同时列出其余模型与不兼容原因。
+3. **下载**：一键下载到本机 ComfyUI 的 `models/checkpoints`（未安装 ComfyUI 时放到 `data_dir/models/checkpoints`），显示进度、速度与剩余时间，可取消并按 `.part` 断点续传；服务器忽略 Range 时自动从头重下；完成后按目录大小与 SHA-256 校验。始终保留「打开下载页 / 复制下载链接」的手动方式，也可以自行指定下载目录。
+4. **接入与调试**：发现本机的 ComfyUI 安装（便携版与桌面版），一键启动服务、写入模型与工作流配置并保存到 `config.toml`，然后自检配置、服务、工作流绑定和 checkpoint，最后用该模型渲染一张测试图并显示缩略图。
+
+| 模型 | 文件 | 显存（最低/推荐） | 内存（最低/推荐） | 下载 | 许可证 |
+|---|---|---|---|---|---|
+| Stable Diffusion 1.5 | `v1-5-pruned-emaonly.safetensors` | 4 / 6 GB | 8 / 12 GB | 4.3 GB | CreativeML OpenRAIL-M |
+| SDXL Base 1.0 | `sd_xl_base_1.0.safetensors` | 6 / 8 GB | 16 / 24 GB | 6.9 GB | OpenRAIL++-M |
+| Animagine XL 4.0 Opt | `animagine-xl-4.0-opt.safetensors` | 6 / 8 GB | 16 / 24 GB | 6.9 GB | OpenRAIL++-M |
+| Illustrious-XL v1.1 | `Illustrious-XL-v1.1.safetensors` | 6 / 8 GB | 16 / 24 GB | 6.9 GB | SDXL license |
+| SD 3.5 Large FP8 | `sd3.5_large_fp8_scaled.safetensors` | 12 / 16 GB | 24 / 32 GB | 14.9 GB | Stability AI Community License |
+| FLUX.1 schnell FP8 | `flux1-schnell-fp8.safetensors` | 12 / 16 GB | 24 / 32 GB | 17.2 GB | Apache-2.0 |
+| FLUX.1 dev FP8 | `flux1-dev-fp8.safetensors` | 16 / 24 GB | 32 / 48 GB | 17.2 GB | FLUX.1 [dev] Non-Commercial License |
+
+下载依次尝试 Hugging Face 直连、同一路径的 hf-mirror.com，以及从 Windows 系统代理 / PAC 设置读取的本地代理候选；不接受任意 URL，代理只来自系统设置。下载器只接受内置目录中的模型 id；不完整的 `.part` 永远不会被当作已安装。
+
+AI 助手也能完成同一套流程：`inspect_local_image_environment`（体检 + 推荐）、`download_local_image_model`（开始 / 查询 / 取消后台下载）、`setup_local_image_backend`（接入并保存 ComfyUI 后端，模型未下载完会提示先下载）、`test_local_image_generation`（自检并测试出图）。接入会写入桌面配置；离线演示工作区不会保存真实设置。
+
 ## 提示词工坊
 
 1. 粘贴文章、章节或片段并选择风格模板。
@@ -227,7 +253,7 @@ uv run python -m build
 可以，`storyloom demo` 可完整体验本地演示。真实 AI 写作和模型生图需要你自己的兼容服务。
 
 **内置 Ollama、ComfyUI 或模型吗？**  
-不内置。StoryLoom 是你单独安装的服务的客户端，不分发模型权重。
+不内置运行环境，也不随包分发权重；StoryLoom 仍是你自行安装的服务的客户端。v2.0 的「本地生图」页内置 7 个开源模型的已核实目录，可在你确认后下载到本机，并帮助启动、接入已安装的 ComfyUI。
 
 **为什么不给默认模型名？**  
 不同服务和账号的模型不同。预设只给 endpoint，模型由用户填写。

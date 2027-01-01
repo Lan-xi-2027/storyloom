@@ -100,6 +100,7 @@ def test_tool_schemas_match_every_toolbox_method():
         "relations",
         "prompts",
         "images",
+        "localgen",
     }
     assert MAX_AGENT_STEPS == 12
 

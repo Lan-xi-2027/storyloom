@@ -1,18 +1,20 @@
 # StoryLoom
 
-**A local-first writing workbench: an article library with a rich-text editor (font colours, red marking, highlights and inline images), AI continuation and rewriting, a tool-calling creative agent that both edits your writing and renders illustrations, character profiles extracted from your own articles, and an image-prompt workshop with positive, negative, and style fields. It produces English prompts with optional Chinese references, can use your style templates, and can optionally send them to a local image backend. Single-machine, single-user, no accounts, no telemetry.**
+**A local-first writing workbench: an article library with a rich-text editor (font colours, red marking, highlights and inline images), AI continuation and rewriting, a tool-calling creative agent that both edits your writing and renders illustrations, character profiles extracted from your own articles, an image-prompt workshop with positive, negative, and style fields, and a local image deployment assistant that recommends models for your PC, downloads them and connects ComfyUI. It produces English prompts with optional Chinese references, can use your style templates, and can use a local or API image backend. Single-machine, single-user, no accounts, no telemetry.**
 
 [简体中文](README.zh-CN.md) · MIT License · Python 3.10+ · FastAPI + SQLite + native HTML/CSS/JS
 
-> **v1.0.0 — first stable release.** Review the security notes before exposing the app to a network. The default bind address is `127.0.0.1`.
+> **v2.0.0 — local image deployment assistant.** It checks your hardware, recommends a model from a verified catalog, downloads it in the background and connects ComfyUI in one flow. Review the security notes before exposing the app to a network; the default bind address is `127.0.0.1`.
 
 ![StoryLoom 1.0 rich-text article editor](docs/screenshot.png)
+
+![StoryLoom 2.0 local image deployment assistant](docs/screenshot-localgen.png)
 
 ## Features
 
 - **Article library and rich-text editor:** create, search, read, edit, and organize chapters; single or batch import pasted text, Markdown, TXT, and DOCX/DOCM without extra packages. The desktop editor supports font colours, one-click red marking, highlights, bold/italic/underline, clear formatting, find and replace, inline images from local files or the image library, word/character/image counts, font zoom and unsaved-change protection.
 - **AI writing:** continue or rewrite with streaming output and cancellation through OpenAI-compatible or Anthropic APIs; bring character profiles in by selection or `@name`.
-- **Creative agent:** a tool-calling assistant page in both the desktop and web app. It reads, searches, creates and edits articles and chapters, creates or updates character profiles and relationships, turns a passage into illustration prompts, and renders them through the configured image backend. Successful edits refresh the affected desktop pages automatically. Conversations persist, and each step shows live tool-call cards and generated image thumbnails. Works with tool-calling OpenAI-compatible or Anthropic models, plus a deterministic offline demo chain.
+- **Creative agent:** a tool-calling assistant page in both the desktop and web app. It reads, searches, creates and edits articles and chapters, creates or updates character profiles and relationships, turns a passage into illustration prompts, and renders them through the configured image backend. It can also inspect this computer's hardware, recommend and download local image models, and connect and test a ComfyUI backend. Successful edits refresh the affected desktop pages automatically. Conversations persist, and each step shows live tool-call cards and generated image thumbnails. Works with tool-calling OpenAI-compatible or Anthropic models, plus a deterministic offline demo chain.
 - **Character profiles:** extract detailed dossiers (age, gender, appearance, outfit setting, personality, background, relationships, catchphrases, speech style and more) from one article or a batch of selected articles (or all of them) with the configured LLM, edit them by hand, and reference them during writing.
 - **AI costume setting (服装设定):** the desktop character page can determine a character's costume setting from uploaded reference images and optional web research. Add up to six images, choose whether the AI may search the web for costume references, add a free-form requirement, then preview and edit the generated structured outfit (overall style, head, top, bottom, footwear, accessories, colours and materials) and apply it: one click fills the outfit field and saves the character profile. The queries and snippets used can be viewed in the dialog; failed lookups are skipped and provider errors are reported in plain language.
 - **Relationship network:** a new desktop and web page renders characters as an interactive graph of labeled relationships; add, edit or delete edges by hand, or let AI map them from the stored character profiles (AI edges refresh on each run, manual edges stay).
@@ -23,6 +25,7 @@
 - **Bilingual workflow:** English prompts are authoritative and are the only prompt text sent to image generation; Chinese references can be hidden or omitted from exports.
 - **Style presets:** six generic built-in styles (including **Warm Lamplight Night**, cozy lamplit anime interiors at night) plus user-defined YAML/JSON templates.
 - **Image backends:** prompt-only mode, ComfyUI, A1111-compatible services (including Forge and SD.Next), and OpenAI-compatible image APIs; automatic detection of a running local ComfyUI/A1111; queued jobs, retry, and metadata history.
+- **Local image deployment assistant (desktop, new in 2.0):** a **Local image** page takes a PC from no setup to a working ComfyUI backend in four steps: check GPU/VRAM/RAM/CPU/disk; recommend the best model this computer can run from seven verified built-in checkpoints and list the other options with reasons; download 4–17 GB in the background with resume, hf-mirror and local-proxy fallback, progress/speed/ETA, cancellation, SHA-256 verification and always-available manual links; discover local ComfyUI installs, start the service, write the checkpoint and workflow settings, then run checks and render a test image. Only catalog model ids and discovered ComfyUI installs are accepted — never arbitrary URLs, paths or commands.
 - **Portable backups:** a ZIP containing the SQLite database, images, and sanitized configuration; staged validation and automatic restore points.
 - **Offline demo:** fictional sample data and deterministic local fake providers; no API key or external request is needed.
 - **No front-end build chain:** no Node dependencies, CDN, hosted fonts, account system, analytics, or update checks.
@@ -32,7 +35,7 @@
 
 ### Windows desktop app (no Python required)
 
-Download and extract [`StoryLoom-1.0.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v1.0.0/StoryLoom-1.0.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. Closing the native window stops background workers and exits.
+Download and extract [`StoryLoom-2.0.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v2.0.0/StoryLoom-2.0.0-windows-x64-portable.zip), then run `StoryLoom.exe` inside the extracted `StoryLoom` folder. Keep that folder together. The article library opens directly; choose **Settings → Use offline demo** for a no-key tour, or pick a provider preset, fetch its models, and store your key once. To generate images locally, open **Local image** in the sidebar to check your hardware, pick a model, download it and connect ComfyUI. Closing the native window stops background workers and exits.
 
 This Windows 10/11 x64 portable application uses native Tk controls: no browser, WebView2, Node, HTTP server, or listening port. Configuration, articles, character profiles, and images live in `%LOCALAPPDATA%\StoryLoom`; the separate `demo-data` directory never overwrites the normal workspace. API keys entered in Settings are encrypted with Windows DPAPI for the current user in `%LOCALAPPDATA%\StoryLoom\credentials.json`, never in `config.toml` or backups. See [`docs/DESKTOP.md`](docs/DESKTOP.md) for usage, source builds, and packaging. Unsigned builds can trigger SmartScreen; only run software from a source you trust.
 
@@ -159,6 +162,29 @@ Auto-detection follows the sampler's `positive`/`negative` links to the text nod
 
 In the desktop app, **Settings → Image service** lets you enter the backend URL, browse for a workflow JSON, set the model (optional), toggle **Auto-detect a local image backend**, and run **Test image backend** on its own. When the backend is `none` and `auto_detect = true`, StoryLoom probes `127.0.0.1:8188` (ComfyUI) and `127.0.0.1:7860` (A1111/Forge/SD.Next) at startup and before generating an image, enables the first reachable backend, and writes it back to `config.toml`; set `auto_detect = false` to keep image generation off.
 
+### Local image deployment assistant (new in 2.0)
+
+The desktop sidebar adds a **Local image** page that follows a fixed four-step flow:
+
+1. **Hardware check:** reads the GPU name, VRAM, RAM, CPU and free disk space of the target drive. When a local ComfyUI is already running, its `/system_stats` calibrates VRAM and RAM.
+2. **Recommendation:** evaluates all seven verified built-in checkpoints (great / runs / not enough VRAM or RAM / not enough disk / CPU-only) and recommends the highest-quality model this computer can run — for example 8 GB VRAM → Animagine XL 4.0 Opt, 12 GB → FLUX.1 schnell, 16 GB → FLUX.1 dev — while listing the other models and why they do not fit.
+3. **Download:** one click downloads into the local ComfyUI `models/checkpoints` folder (or `data_dir/models/checkpoints` when no ComfyUI is installed), with progress, speed and ETA, cancellation that keeps the `.part` file for resuming, an automatic restart when a server ignores `Range`, and a final size + SHA-256 verification. **Open download page** and **Copy link** remain available as manual fallbacks, and you can choose another destination folder.
+4. **Connect and debug:** discovers local ComfyUI installs (portable and desktop), starts the service, selects the checkpoint and workflow, saves the backend to `config.toml`, then checks config, service, workflow bindings and checkpoint availability and renders a test image with a thumbnail.
+
+| Model | File | VRAM (min / recommended) | RAM (min / recommended) | Download | License |
+|---|---|---|---|---|---|
+| Stable Diffusion 1.5 | `v1-5-pruned-emaonly.safetensors` | 4 / 6 GB | 8 / 12 GB | 4.3 GB | CreativeML OpenRAIL-M |
+| SDXL Base 1.0 | `sd_xl_base_1.0.safetensors` | 6 / 8 GB | 16 / 24 GB | 6.9 GB | OpenRAIL++-M |
+| Animagine XL 4.0 Opt | `animagine-xl-4.0-opt.safetensors` | 6 / 8 GB | 16 / 24 GB | 6.9 GB | OpenRAIL++-M |
+| Illustrious-XL v1.1 | `Illustrious-XL-v1.1.safetensors` | 6 / 8 GB | 16 / 24 GB | 6.9 GB | SDXL license |
+| SD 3.5 Large FP8 | `sd3.5_large_fp8_scaled.safetensors` | 12 / 16 GB | 24 / 32 GB | 14.9 GB | Stability AI Community License |
+| FLUX.1 schnell FP8 | `flux1-schnell-fp8.safetensors` | 12 / 16 GB | 24 / 32 GB | 17.2 GB | Apache-2.0 |
+| FLUX.1 dev FP8 | `flux1-dev-fp8.safetensors` | 16 / 24 GB | 32 / 48 GB | 17.2 GB | FLUX.1 [dev] Non-Commercial License |
+
+Download sources are tried in order: Hugging Face direct, the same path on hf-mirror.com, then local proxy candidates read from Windows proxy/PAC settings. Only catalog model ids are accepted, no caller-supplied URL is ever used, and a `.part` file is never treated as installed.
+
+The creative agent can run the same workflow with `inspect_local_image_environment`, `download_local_image_model`, `setup_local_image_backend` and `test_local_image_generation` (inspect → start download → poll status → connect → test). Connecting writes the desktop configuration; an offline demo workspace never saves real settings.
+
 ## Prompt workshop
 
 1. Paste an article, chapter, or scene and choose a style template.
@@ -177,6 +203,7 @@ Open **Creative agent** in the desktop or web app, optionally pick an article to
 - **Writing tools:** search, list and read articles; create or update an article; add or update a chapter. Read tools are always available; write tools change the library only when your request implies it, and the agent reports what changed.
 - **Character tools:** list character profiles, read the relationship network, and list style templates so names and details stay consistent.
 - **Image tools:** `draft_image_prompts` turns a passage into the bilingual prompt items used by the prompt workshop; `generate_images` sends selected items to the configured ComfyUI/A1111 backend and stores the results in the image library. Without an image backend the agent still delivers the prompts and explains why nothing was rendered; `list_images` looks up recent results.
+- **Local image tools:** `inspect_local_image_environment` checks hardware and recommends a model; `download_local_image_model` starts, follows or cancels a background model download; `setup_local_image_backend` connects and saves the ComfyUI backend once the model is installed; `test_local_image_generation` checks the pipeline and renders a test image.
 - **Other tools:** `web_search` fetches short public snippets only when the model decides it needs online facts.
 
 Each turn streams text and tool events over SSE (`delta`, `tool_call`, `tool_result`, `error`, `cancelled`, `done`). Conversations are saved locally, so you can reopen earlier sessions and see every tool call and its result, including generated image thumbnails. Models must support function calling (OpenAI-compatible `tools`, or Anthropic Messages API tools). In offline demo mode, asking to illustrate an article runs a deterministic chain: list articles → read → choose a style → draft two prompts → render two local SVG images → summarize.
@@ -225,7 +252,7 @@ Contributions are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md). Adding a ge
 Yes. `storyloom demo` provides the complete local demo flow. Real AI writing and model-based image generation require your own compatible services.
 
 **Is Ollama or ComfyUI bundled?**  
-No. StoryLoom is a client for services you install and configure separately. No model weights are distributed.
+No runtime is bundled and no weights are shipped; StoryLoom remains a client for services you install yourself. Since 2.0 the Local image page includes a verified catalog of seven open models that you can download into your own ComfyUI install on request, and it can start and connect a ComfyUI you already have.
 
 **Why is there no default model name?**  
 Model availability differs by provider and account. Presets provide only endpoint defaults; choose or type the model yourself.

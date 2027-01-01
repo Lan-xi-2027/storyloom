@@ -12,6 +12,9 @@ from typing import Any
 
 from storyloom.config import StoryConfig
 from storyloom.db import Database, utcnow
+from storyloom.localgen import LocalImageService
+from storyloom.localgen.catalog import get_model as get_catalog_model
+from storyloom.localgen.catalog import load_catalog as load_model_catalog
 from storyloom.promptlab.styles import get_style, list_styles
 from storyloom.providers.base import ChatResult, LLMProvider
 from storyloom.providers.image.detect import adopt_local_image_backend
@@ -54,6 +57,8 @@ TOOL_CHANGED_DOMAINS: dict[str, str] = {
     "delete_relationship": "relations",
     "draft_image_prompts": "prompts",
     "generate_images": "images",
+    "download_local_image_model": "localgen",
+    "setup_local_image_backend": "localgen",
 }
 
 SYSTEM_PROMPT = """You are StoryLoom's creative agent, embedded in a local-first writing \
@@ -78,6 +83,16 @@ relevant passage, review the items, then call generate_images and report image I
 find them. The live image backend status is appended at the end of this prompt; trust it over \
 older generate_images errors in the conversation history. Only say the image backend is \
 unavailable when that status says disabled, and still deliver the prompts.
+- Local image deployment: call inspect_local_image_environment to probe this computer's GPU, \
+VRAM, RAM and disk, get the best model recommendation, installed models, and ComfyUI status. \
+To install a catalog model, start a background download with download_local_image_model \
+action="start" (4-17 GB), then poll action="status" until state="done"; downloads never block. Do \
+not call setup_local_image_backend while the model is still downloading unless \
+inspect_local_image_environment says it is already installed (or the running ComfyUI server \
+already lists the checkpoint). setup_local_image_backend selects the model and workflow, starts \
+ComfyUI when needed, and saves the image backend configuration; test_local_image_generation \
+checks the pipeline and renders a test image. Report only actual tool results (states, ids, \
+paths, errors); if a download fails, share the model's manual download page and link.
 - Use web_search only when outside facts, names, or references are needed.
 - Reply in the user's language, concise and useful; use Markdown when it helps. If a tool fails, \
 explain the error briefly and continue when possible."""
@@ -105,6 +120,7 @@ def _schema(
 
 _INT = {"type": "integer"}
 _STR = {"type": "string"}
+_BOOL = {"type": "boolean"}
 _REF = {"type": ["integer", "string"]}
 
 _CHARACTER_FIELD_HINTS: dict[str, str] = {
@@ -325,6 +341,55 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         {"limit": {**_INT, "description": "Maximum images (1-50, default 10)."}},
     ),
     _schema(
+        "inspect_local_image_environment",
+        "Inspect this computer's GPU/VRAM/RAM/disk, recommend the best local image model that "
+        "can run here, and report installed models plus local ComfyUI status and the current "
+        "image backend configuration. Does not download anything or change settings.",
+    ),
+    _schema(
+        "download_local_image_model",
+        "Start, check, or cancel a background download of a built-in local image model "
+        "(4-17 GB each) into the local ComfyUI checkpoints folder. Downloads run in the "
+        "background; call again with action='status' to follow progress and wait until "
+        "state='done' before setup. Only catalog model ids are accepted.",
+        {
+            "model_id": {**_STR, "description": "Model id from the built-in catalog."},
+            "action": {
+                "type": "string",
+                "enum": ["start", "status", "cancel"],
+                "description": "start (default), status, or cancel.",
+            },
+        },
+        ["model_id"],
+    ),
+    _schema(
+        "setup_local_image_backend",
+        "Configure and save the local ComfyUI image backend for an already installed catalog "
+        "model: selects the checkpoint and workflow, starts ComfyUI when needed, and updates "
+        "and saves the image configuration. Never starts a download. Optionally run a test "
+        "generation and return the saved image path.",
+        {
+            "model_id": {
+                **_STR,
+                "description": "Catalog model id; omit to use the recommended model.",
+            },
+            "start_comfyui": {
+                **_BOOL,
+                "description": "Start ComfyUI if it is not running (default true).",
+            },
+            "test_generate": {
+                **_BOOL,
+                "description": "Run a test generation after setup (default false).",
+            },
+        },
+    ),
+    _schema(
+        "test_local_image_generation",
+        "Check the configured local ComfyUI image backend (config, service, workflow, "
+        "checkpoint) and render a test image; returns the check steps and the saved image "
+        "path or error.",
+    ),
+    _schema(
         "web_search",
         "Search the public web for short snippets (names, nicknames, references). Use only when "
         "online research is actually needed.",
@@ -353,6 +418,23 @@ def _optional_int(args: dict[str, Any], field: str) -> int | None:
     if args.get(field) is None:
         return None
     return _as_int(args[field], field)
+
+
+def _optional_bool(args: dict[str, Any], field: str, default: bool) -> bool:
+    value = args.get(field)
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in {"true", "1", "yes", "on"}:
+            return True
+        if text in {"false", "0", "no", "off"}:
+            return False
+    if isinstance(value, (int, float)):
+        return bool(value)
+    raise ValueError(f"'{field}' must be a boolean.")
 
 
 def _required_str(args: dict[str, Any], field: str, *, max_length: int) -> str:
@@ -1047,6 +1129,225 @@ class AgentToolbox:
             (limit,),
         )
         return {"images": rows}
+
+    def _local_image_service(self) -> LocalImageService:
+        return LocalImageService(self.config)
+
+    def tool_inspect_local_image_environment(self, args: dict[str, Any]) -> dict[str, Any]:
+        service = self._local_image_service()
+        report = service.recommendations()
+        hardware = report.get("hardware") or {}
+        models: list[dict[str, Any]] = []
+        for model in report.get("models") or []:
+            download_bytes = int(model.get("download_bytes") or model.get("size_bytes") or 0)
+            models.append(
+                {
+                    "id": model.get("id"),
+                    "name": model.get("name"),
+                    "fit": model.get("fit"),
+                    "installed": bool(model.get("installed")),
+                    "recommended": bool(model.get("recommended")),
+                    "download_gb": round(download_bytes / 1_000_000_000, 1),
+                    "vram_gb": model.get("min_vram_gb"),
+                    "ram_gb": model.get("min_ram_gb"),
+                    "reason": model.get("fit_reason_en"),
+                }
+            )
+        primary = report.get("primary")
+        running = report.get("running") or {}
+        installs = [item for item in (report.get("installs") or []) if isinstance(item, dict)]
+        active = report.get("active_install")
+        return {
+            "hardware": {
+                "platform": hardware.get("platform"),
+                "cpu": hardware.get("cpu"),
+                "cpu_threads": hardware.get("cpu_threads"),
+                "ram_gb": hardware.get("ram_gb"),
+                "gpu_name": hardware.get("gpu_name"),
+                "vram_gb": hardware.get("vram_gb"),
+                "has_gpu": bool(hardware.get("has_gpu")),
+                "disk_free_gb": hardware.get("disk_free_gb"),
+            },
+            "recommended": (
+                {
+                    "id": primary.get("id"),
+                    "name": primary.get("name"),
+                    "fit": primary.get("fit"),
+                    "installed": bool(primary.get("installed")),
+                    "download_gb": round(
+                        float(primary.get("download_bytes") or 0.0) / 1_000_000_000, 1
+                    ),
+                }
+                if isinstance(primary, dict)
+                else None
+            ),
+            "models": models,
+            "installed_models": [item["id"] for item in models if item["installed"]],
+            "models_root": report.get("models_root"),
+            "comfyui": {
+                "installs": [install.get("path") for install in installs],
+                "active_install": active.get("path") if isinstance(active, dict) else None,
+                "running": bool(running.get("ok")),
+                "base_url": running.get("base_url") or "",
+                "version": running.get("version") or "",
+                "checkpoints": running.get("checkpoints") or [],
+                "error": running.get("error") or "",
+            },
+            "image_config": report.get("configured") or {},
+        }
+
+    def tool_download_local_image_model(self, args: dict[str, Any]) -> dict[str, Any]:
+        model_id = _required_str(args, "model_id", max_length=64).strip()
+        action = str(args.get("action") or "start").strip().lower() or "start"
+        if action not in {"start", "status", "cancel"}:
+            raise ValueError("'action' must be one of: start, status, cancel.")
+        service = self._local_image_service()
+        if action == "start":
+            status = service.start_download(model_id)
+        elif action == "status":
+            status = service.download_status(model_id)
+        else:
+            status = service.cancel_download(model_id)
+        if status is None:
+            message = (
+                f"No download has been started for model '{model_id}'. Use action='start' to begin."
+                if action != "cancel"
+                else f"No active download to cancel for model '{model_id}'."
+            )
+            return {"model_id": model_id, "state": "not_started", "message": message}
+        state = str(status.get("state") or "")
+        brief: dict[str, Any] = {
+            "model_id": model_id,
+            "name": str(status.get("name") or model_id),
+            "state": state,
+            "bytes": status.get("bytes"),
+            "total": status.get("total"),
+            "percent": round(float(status.get("percent") or 0.0), 1),
+            "speed_bps": status.get("speed_bps"),
+            "eta_seconds": status.get("eta_seconds"),
+            "file": status.get("file") or "",
+            "mirror": status.get("mirror") or "",
+            "error": status.get("error") or "",
+        }
+        if state in {"queued", "running"}:
+            brief["message"] = (
+                "Download is running in the background; call again with action='status' to "
+                "follow progress and wait for state='done' before setup."
+            )
+        elif state == "done":
+            brief["message"] = "Download complete; the model is ready to be connected."
+        elif state == "cancelled":
+            brief["message"] = "Download cancelled; the partial file is kept for resuming."
+        try:
+            model = get_catalog_model(load_model_catalog(), model_id)
+        except Exception:
+            model = None
+        if isinstance(model, dict):
+            brief["manual_url"] = model.get("url") or ""
+            brief["download_page"] = model.get("download_page") or ""
+        if state == "failed":
+            brief["message"] = (
+                "Download failed. Share the manual download page/link with the user and "
+                "suggest checking the network or proxy before retrying."
+            )
+        return brief
+
+    def tool_setup_local_image_backend(self, args: dict[str, Any]) -> dict[str, Any]:
+        model_id = _optional_text(args, "model_id", max_length=64)
+        if model_id is not None:
+            model_id = model_id.strip() or None
+        start = _optional_bool(args, "start_comfyui", True)
+        test_generate = _optional_bool(args, "test_generate", False)
+        service = self._local_image_service()
+        report = service.recommendations()
+        chosen_id = model_id or str((report.get("primary") or {}).get("id") or "")
+        if not chosen_id:
+            raise ValueError(
+                "No local image model is runnable on this computer; free disk space or "
+                "install a model manually first."
+            )
+        entry = next(
+            (item for item in report.get("models") or [] if item.get("id") == chosen_id),
+            None,
+        )
+        if entry is None:
+            raise ValueError(
+                f"Unknown model id '{chosen_id}'. Use inspect_local_image_environment to see "
+                "the available catalog ids."
+            )
+        if not entry.get("installed"):
+            return {
+                "ok": False,
+                "model_id": chosen_id,
+                "state": "not_installed",
+                "error": (
+                    f"Model '{chosen_id}' is not installed yet. Download it first with "
+                    "download_local_image_model action='start' and wait for state='done', "
+                    "then call setup_local_image_backend again."
+                ),
+            }
+        result = service.setup(model_id=chosen_id, start_comfyui=start, persist=True)
+        payload: dict[str, Any] = {
+            "ok": bool(result.get("ok")),
+            "message": str(result.get("message") or ""),
+            "model_id": chosen_id,
+            "base_url": str(result.get("base_url") or ""),
+            "started": bool(result.get("started")),
+            "persisted": bool(result.get("persisted")),
+            "config": result.get("config") or {},
+        }
+        if isinstance(result.get("model"), dict):
+            model_entry = result["model"]
+            payload["model"] = {
+                "id": model_entry.get("id", chosen_id),
+                "name": model_entry.get("name") or chosen_id,
+                "filename": model_entry.get("filename") or "",
+                "workflow": model_entry.get("workflow") or "",
+            }
+        if not result.get("ok"):
+            payload["error"] = payload["message"]
+        elif test_generate:
+            outcome = service.test_generation()
+            payload["test"] = {
+                "ok": bool(outcome.get("ok")),
+                "image_path": outcome.get("image_path") or "",
+                "seed": outcome.get("seed"),
+                "width": outcome.get("width"),
+                "height": outcome.get("height"),
+                "elapsed_seconds": outcome.get("elapsed_seconds"),
+                "error": outcome.get("error") or "",
+            }
+        return payload
+
+    def tool_test_local_image_generation(self, args: dict[str, Any]) -> dict[str, Any]:
+        service = self._local_image_service()
+        result = service.check(test=True)
+        test = result.get("test") or {}
+        image = self.config.image
+        return {
+            "ok": bool(result.get("ok")),
+            "steps": [
+                {
+                    "id": step.get("id"),
+                    "ok": bool(step.get("ok")),
+                    "detail": step.get("detail") or "",
+                }
+                for step in (result.get("steps") or [])
+                if isinstance(step, dict)
+            ],
+            "image_path": test.get("image_path") or "",
+            "seed": test.get("seed"),
+            "width": test.get("width"),
+            "height": test.get("height"),
+            "elapsed_seconds": test.get("elapsed_seconds"),
+            "error": test.get("error") or "",
+            "config": {
+                "provider": image.provider,
+                "base_url": image.base_url,
+                "model": image.model,
+                "workflow": image.workflow,
+            },
+        }
 
     async def tool_web_search(self, args: dict[str, Any]) -> dict[str, Any]:
         query = _required_str(args, "query", max_length=200)

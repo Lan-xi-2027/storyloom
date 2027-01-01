@@ -1,4 +1,4 @@
-StoryLoom 1.0.0 - Windows native portable application
+StoryLoom 2.0.0 - Windows native portable application
 ====================================================
 
 Run StoryLoom.exe. Python, Node, and WebView2 are not required.
@@ -13,6 +13,20 @@ creative assistant, character profiles, a relationship network, AI character
 deduplication, a bilingual prompt workshop, style templates, and an image library.
 Local and commercial provider presets, one-click model-list fetch, and encrypted key
 storage are available in Settings.
+
+New in 2.0: a Local image page that checks this computer's GPU/VRAM/RAM/CPU/disk,
+recommends the best local image model from a verified built-in catalog of seven
+checkpoints (4-17 GB), downloads it in the background with resume and SHA-256
+verification, and connects, starts and tests a local ComfyUI installation (including
+the bundled SD 3.5 and FLUX.1 workflow presets). The creative agent can run the same
+inspect -> download -> connect -> test flow with its own tools.
+
+Model downloads go to the discovered ComfyUI models\checkpoints folder, or to
+%LOCALAPPDATA%\StoryLoom\data\models\checkpoints when no ComfyUI is installed. Only
+the built-in catalog URLs are requested (Hugging Face, hf-mirror.com, or a local
+proxy read from Windows settings); no arbitrary URL or folder is accepted. Downloads
+start only when you ask for them. ComfyUI is only started from an installation the app
+discovered on this computer.
 
 This is a native Tk desktop application. It does not open a browser, embed WebView,
 start an HTTP server, or listen on a network port.

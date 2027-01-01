@@ -42,6 +42,9 @@ Thumbs.db
 !assets/**/*.png
 !docs/**/*.png
 
+# Deepwork local progress files
+.slim/deepwork/
+
 # Temporary files
 *.tmp
 *.bak

@@ -245,6 +245,36 @@ class SettingsPage(Page):
             style="Ok.TLabel" if present else "Warn.TLabel",
         )
 
+    def reload_from_config(self) -> None:
+        """Refill the form from the live runtime config without saving anything.
+
+        Used after the local image page or an assistant tool rewires the image backend,
+        so the form never shows (or re-saves) a stale provider.
+        """
+        config = self.runtime.config
+        image = config.image
+        self.image_provider.set(image.provider)
+        self.image_url.delete(0, "end")
+        self.image_url.insert(0, image.base_url)
+        self.image_workflow.delete(0, "end")
+        self.image_workflow.insert(0, image.workflow)
+        self.image_model.delete(0, "end")
+        self.image_model.insert(0, image.model)
+        self.image_auto.set(bool(image.auto_detect))
+
+        llm = config.llm
+        self.provider.set(llm.provider)
+        self.base_url.delete(0, "end")
+        self.base_url.insert(0, llm.base_url)
+        self.chat_path.delete(0, "end")
+        self.chat_path.insert(0, llm.chat_path)
+        self.model.set(llm.model)
+        for display, entry in self._preset_entries.items():
+            if entry.get("key") == llm.preset:
+                self.preset.set(display)
+                break
+        self._update_key_status()
+
     def _preset_selected(self, _event: tk.Event | None = None) -> None:
         entry = self._preset_entries.get(self.preset.get())
         if not entry:

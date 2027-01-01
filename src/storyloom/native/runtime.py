@@ -33,6 +33,22 @@ from storyloom.services.outfit import generate_outfit as build_outfit
 from storyloom.services.promptlab import PromptService, generate_scenes
 from storyloom.services.writing import writing_messages
 
+try:  # The deployment backend is optional for minimal native builds.
+    from storyloom.localgen import LocalImageService as _LocalImageService
+except ImportError:  # pragma: no cover - only when the backend is absent
+    _LocalImageService = None
+
+
+def _create_localgen(config: StoryConfig) -> Any:
+    """Build the local image deployment service, falling back to None on failure."""
+    factory = _LocalImageService
+    if factory is None:
+        return None
+    try:
+        return factory(config)
+    except Exception:
+        return None
+
 
 class NativeRuntime:
     """Own desktop state without FastAPI, uvicorn, sockets, or WebView."""
@@ -50,6 +66,7 @@ class NativeRuntime:
         self.prompts = PromptService(self.database, config)
         self.images = ImageService(self.database, config)
         self.agent = AgentService(self.database, config)
+        self.localgen = _create_localgen(config)
         self._image_loop = asyncio.new_event_loop()
         self._image_thread = threading.Thread(
             target=self._run_image_loop, name="storyloom-native-images", daemon=True

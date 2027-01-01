@@ -19,6 +19,7 @@ from .articles import ArticlesPage
 from .characters import CharactersPage
 from .i18n import language_name, translate
 from .images import ImagesPage
+from .localimage import LocalImagePage
 from .prompts import PromptsPage
 from .relations import RelationsPage
 from .runtime import NativeRuntime
@@ -66,6 +67,7 @@ class NativeApplication:
         "prompts": PromptsPage,
         "styles": StylesPage,
         "images": ImagesPage,
+        "localgen": LocalImagePage,
         "settings": SettingsPage,
     }
     _AGENT_TOOL_DOMAINS: ClassVar[dict[str, str]] = {
@@ -83,10 +85,17 @@ class NativeApplication:
         "delete_relationship": "relations",
         "draft_image_prompts": "prompts",
         "generate_images": "images",
+        "inspect_local_image_environment": "localgen",
+        "download_local_image_model": "localgen",
+        "setup_local_image_backend": "localgen",
+        "test_local_image_generation": "images",
     }
     NAV_GROUPS: ClassVar[tuple[tuple[str, tuple[str, ...]], ...]] = (
         ("nav.group.workspace", ("articles", "writing", "agent")),
-        ("nav.group.studio", ("characters", "relations", "prompts", "styles", "images")),
+        (
+            "nav.group.studio",
+            ("characters", "relations", "prompts", "styles", "images", "localgen"),
+        ),
         ("nav.group.system", ("settings",)),
     )
 
@@ -105,7 +114,9 @@ class NativeApplication:
         scaling = 1.0
         with contextlib.suppress(tk.TclError, ValueError):
             scaling = float(self.root.tk.call("tk", "scaling"))
-        self._compact_navigation = scaling >= 1.75
+        # 125% Windows scaling already maps to a Tk scaling of 1.67, so switch to the
+        # dense sidebar well before the old 1.75 threshold.
+        self._compact_navigation = scaling >= 1.5
         self._configure_style()
         self.shell = ttk.Frame(self.root)
         self.shell.pack(fill="both", expand=True)
@@ -114,7 +125,7 @@ class NativeApplication:
             background=COLORS["sidebar"],
             width=228,
             padx=14,
-            pady=10 if self._compact_navigation else 16,
+            pady=10 if self._compact_navigation else 12,
         )
         self.navigation.pack(side="left", fill="y")
         self.navigation.pack_propagate(False)
@@ -250,6 +261,36 @@ class NativeApplication:
             font=(family, 9),
         )
         style.configure(
+            "CardOk.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["success"],
+            font=(family, 9, "bold"),
+        )
+        style.configure(
+            "CardWarn.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["warning"],
+            font=(family, 9, "bold"),
+        )
+        style.configure(
+            "CardDanger.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["danger"],
+            font=(family, 9, "bold"),
+        )
+        style.configure(
+            "DownloadTitle.TLabel",
+            background=COLORS["surface_alt"],
+            foreground=COLORS["ink"],
+            font=(family, 10, "bold"),
+        )
+        style.configure(
+            "DownloadMuted.TLabel",
+            background=COLORS["surface_alt"],
+            foreground=COLORS["muted"],
+            font=(family, 9),
+        )
+        style.configure(
             "CardLabel.TLabel",
             background=COLORS["surface"],
             foreground=COLORS["ink"],
@@ -371,6 +412,21 @@ class NativeApplication:
             background=[("pressed", COLORS["accent_soft"]), ("active", COLORS["accent_soft"])],
             foreground=[("active", COLORS["accent_ink"]), ("disabled", COLORS["subtle"])],
         )
+        style.configure(
+            "Link.TButton",
+            background=COLORS["surface"],
+            foreground=COLORS["muted"],
+            borderwidth=0,
+            padding=(4, 2),
+            lightcolor=COLORS["surface"],
+            darkcolor=COLORS["surface"],
+            font=(family, 9),
+        )
+        style.map(
+            "Link.TButton",
+            background=[("pressed", COLORS["accent_soft"]), ("active", COLORS["accent_soft"])],
+            foreground=[("active", COLORS["accent_ink"]), ("disabled", COLORS["subtle"])],
+        )
         style.configure("Compact.TButton", padding=(7, 4))
         style.configure(
             "TEntry",
@@ -426,6 +482,16 @@ class NativeApplication:
             "TSpinbox",
             bordercolor=[("focus", COLORS["accent"])],
             arrowcolor=[("active", COLORS["ink"])],
+        )
+        style.configure(
+            "Local.Horizontal.TProgressbar",
+            background=COLORS["accent"],
+            troughcolor=COLORS["line"],
+            bordercolor=COLORS["surface_alt"],
+            lightcolor=COLORS["accent"],
+            darkcolor=COLORS["accent"],
+            thickness=10,
+            borderwidth=0,
         )
         style.configure(
             "Treeview",
@@ -566,7 +632,7 @@ class NativeApplication:
     def _build_navigation(self) -> None:
         compact = self._compact_navigation
         brand = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        brand.pack(fill="x", pady=(0 if compact else 2, 6 if compact else 10))
+        brand.pack(fill="x", pady=(0, 6) if compact else (0, 8))
         mark = tk.Canvas(
             brand,
             width=40,
@@ -620,7 +686,7 @@ class NativeApplication:
                 wraplength=190,
                 justify="left",
                 font=(FONT_FAMILY, 9),
-            ).pack(fill="x", pady=(0, 8), padx=8)
+            ).pack(fill="x", pady=(0, 4), padx=8)
         nav_by_name = {name: (icon, key) for name, icon, key in NAV_ITEMS}
         groups = (
             ((None, tuple(name for name, _icon, _key in NAV_ITEMS)),)
@@ -636,7 +702,7 @@ class NativeApplication:
                     foreground=COLORS["sidebar_muted"],
                     font=(FONT_FAMILY, 8, "bold"),
                     anchor="w",
-                ).pack(fill="x", padx=10, pady=(10, 4))
+                ).pack(fill="x", padx=10, pady=(6, 2))
             for name in names:
                 icon, key = nav_by_name[name]
                 button = NavButton(
@@ -644,16 +710,16 @@ class NativeApplication:
                     icon,
                     self.t(key),
                     lambda selected=name: self.show_page(selected),
-                    pady=2 if compact else 6,
+                    pady=1 if compact else 3,
                 )
-                button.pack(fill="x", pady=1 if compact else 2)
+                button.pack(fill="x", pady=1)
                 self.nav_items[name] = button
                 self.nav_buttons[name] = button.label
         footer = tk.Frame(self.navigation, background=COLORS["sidebar"])
-        footer.pack(side="bottom", fill="x", pady=(2 if compact else 8, 0))
+        footer.pack(side="bottom", fill="x", pady=(2, 0) if compact else (4, 0))
         if not compact:
             tk.Frame(footer, height=1, background=COLORS["sidebar_line"]).pack(
-                fill="x", pady=(0, 10)
+                fill="x", pady=(0, 6)
             )
         mode = self.t("common.demo") if self.runtime.config.app.demo_mode else "Local / 本地"
         badge = tk.Frame(
@@ -748,6 +814,21 @@ class NativeApplication:
             page = self.pages.get("images")
             if page is not None:
                 page.refresh()
+        elif domain == "settings":
+            page = self.pages.get("settings")
+            if page is not None:
+                reload_from_config = getattr(page, "reload_from_config", None)
+                if callable(reload_from_config):
+                    reload_from_config()
+        elif domain == "localgen":
+            page = self.pages.get("localgen")
+            if page is not None:
+                page.refresh()
+            settings = self.pages.get("settings")
+            if settings is not None:
+                reload_from_config = getattr(settings, "reload_from_config", None)
+                if callable(reload_from_config):
+                    reload_from_config()
 
     def set_status(self, text: str) -> None:
         self.status.set(text)

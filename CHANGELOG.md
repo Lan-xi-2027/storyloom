@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-01
+
+Local image deployment assistant: check this computer's hardware, recommend a local model, download it and connect ComfyUI from the desktop app or through the creative agent.
+
+### Added
+
+- **Local image page (desktop).** A new **Local image** sidebar page drives a fixed four-step flow: probe GPU / VRAM / RAM / CPU / disk space; recommend the best model this computer can run and explain why the others do not fit; download a model in the background; then connect and test ComfyUI. The page supports manual download pages/links, choosing a destination folder, live progress with speed and ETA, cancellation, a step-by-step self-check and a test-image preview.
+- **Built-in model catalog.** `src/storyloom/resources/models.json` ships seven verified checkpoints (Stable Diffusion 1.5, SDXL Base 1.0, Animagine XL 4.0 Opt, Illustrious-XL v1.1, SD 3.5 Large FP8, FLUX.1 schnell FP8, FLUX.1 dev FP8) with exact Hugging Face URLs, mirrors, file sizes, SHA-256 digests, VRAM/RAM requirements, licenses and workflow presets. Recommendation logic covers comfortable, runnable, CPU-only, insufficient-VRAM/RAM and insufficient-disk cases.
+- **Resumable model downloader.** Background downloads to `<models root>/checkpoints` with `.part` resuming (`Range`), automatic restart when a server ignores the range, size and SHA-256 verification, disk-space preflight, cancellation that keeps the partial file, path-traversal and URL whitelist checks, and fallback from Hugging Face to hf-mirror.com and local Windows proxy / PAC candidates.
+- **ComfyUI discovery, probe and launch.** Finds portable and desktop ComfyUI installs (environment variables, user folders, drive letter candidates and Comfy Desktop installs), probes `/system_stats` and the checkpoint list, prefers the running install, and can start a discovered local install (`python_embeded`, venv Python or the run_nvidia_gpu.bat launcher) while waiting for its API.
+- **One-click setup and debugging.** `LocalImageService` updates and saves `config.image` (provider `comfyui`, base URL, checkpoint, workflow), starts ComfyUI when needed, and reports per-step checks (config, service, workflow bindings, checkpoint) plus a test generation saved under `data/images/localgen-test-*.png`. Demo workspaces never write real configuration.
+- **Creative-agent deployment tools.** `inspect_local_image_environment`, `download_local_image_model` (start / status / cancel), `setup_local_image_backend` and `test_local_image_generation` are available in the desktop and web agent, with system-prompt guidance, manual download links on failure, and automatic desktop refresh of the Local image and Settings pages.
+- **New workflow presets.** `sd35_txt2img.json`, `flux_schnell_txt2img.json` and `flux_dev_txt2img.json` are bundled in both `presets/workflows` and the packaged resources.
+- **Bilingual interface.** All new labels, buttons, statuses and error hints have English and Chinese text; the sidebar now holds ten entries with compact navigation adjustments so all of them fit on smaller windows and high DPI.
+
+### Changed
+
+- Version 2.0.0.
+- The agent's changed-domain map now includes `localgen` for download and setup tools, refreshing the Local image page and Settings after a successful call.
+- README, desktop notes and portable readme describe the local image deployment workflow, the model catalog and its security boundaries.
+
+### Security
+
+- Model downloads accept only catalog model ids and catalog URLs; callers can never pass a URL, an arbitrary checkpoint name or an escaping destination folder.
+- ComfyUI is launched only from a discovered installation's known entry point; remote base URLs are never started as local processes.
+- Proxy fallback candidates come only from Windows Internet settings (registry `ProxyServer` / `AutoConfigURL` origin), not from model or tool arguments.
+
 ## [1.0.0] - 2027-01-01
 
 First stable release. The desktop app becomes a complete local writing workbench with a rich-text editor.

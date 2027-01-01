@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "storyloom"
-version = "1.0.0"
-description = "A local-first writing workbench with an article library, AI writing, a creative agent, and an image-prompt workshop."
+version = "2.0.0"
+description = "A local-first writing workbench with an article library, AI writing, a creative agent, an image-prompt workshop, and a local image deployment assistant."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -113,4 +113,3 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 "src/storyloom/native/images.py" = ["RUF001"]
 "src/storyloom/native/prompts.py" = ["RUF001"]
 "src/storyloom/services/richtext.py" = ["RUF001"]
-

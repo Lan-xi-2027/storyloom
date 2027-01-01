@@ -59,6 +59,7 @@ NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("prompts", "✦", "nav.prompts"),
     ("styles", "◈", "nav.styles"),
     ("images", "▣", "nav.images"),
+    ("localgen", "◫", "nav.localgen"),
     ("settings", "⚙", "nav.settings"),
 )
 

@@ -4,12 +4,23 @@ StoryLoom's Windows distribution is a **pure native Tk desktop application**. It
 
 ## Run the portable application
 
-1. Download [`StoryLoom-1.0.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v1.0.0/StoryLoom-1.0.0-windows-x64-portable.zip).
+1. Download [`StoryLoom-2.0.0-windows-x64-portable.zip`](https://github.com/Lan-xi-2027/storyloom/releases/download/v2.0.0/StoryLoom-2.0.0-windows-x64-portable.zip).
 2. Extract the ZIP and open the `StoryLoom` folder.
 3. Run `StoryLoom.exe`. Python, Node, and WebView2 are not required.
 4. The article library opens directly. To explore without configuration, choose **Settings → Use offline demo**.
 
-The native window includes the article/chapter library with a **rich-text editor** (font colours, one-click red marking, highlights, bold/italic/underline, clear formatting, find and replace, inline images from local files or the image library, word/character/image counts, font zoom and unsaved-change protection), streaming writing with cancellation, a creative-agent page (persistent tool-calling conversations that read and edit articles, consult character profiles and relationships, generate illustration prompts, and render images), a character-profile workspace (extract from articles, edit dossiers, reference them by selection or `@name` while writing, let AI propose merges for duplicate profiles, and generate a costume setting from reference images plus optional web research), a relationship-network page (interactive graph, manual edges, AI-mapped relationships), prompt editing and export, custom style-template management, image preview/retry, provider settings with local/commercial presets and model-list fetch, and portable backup/restore. Closing the window stops background workers and exits the process.
+The native window includes the article/chapter library with a **rich-text editor** (font colours, one-click red marking, highlights, bold/italic/underline, clear formatting, find and replace, inline images from local files or the image library, word/character/image counts, font zoom and unsaved-change protection), streaming writing with cancellation, a creative-agent page (persistent tool-calling conversations that read and edit articles, consult character profiles and relationships, generate illustration prompts, render images, and inspect/download/connect local image models), a **Local image** page (hardware check, model recommendation, background downloads, ComfyUI discovery/startup/setup and test-image generation), a character-profile workspace (extract from articles, edit dossiers, reference them by selection or `@name` while writing, let AI propose merges for duplicate profiles, and generate a costume setting from reference images plus optional web research), a relationship-network page (interactive graph, manual edges, AI-mapped relationships), prompt editing and export, custom style-template management, image preview/retry, provider settings with local/commercial presets and model-list fetch, and portable backup/restore. Closing the window stops background workers and exits the process.
+
+## Local image deployment assistant
+
+The **Local image** page in the sidebar runs four steps:
+
+1. **Hardware check:** GPU name, VRAM, RAM, CPU and free disk space. A running ComfyUI's `/system_stats` refines VRAM and RAM.
+2. **Recommendation:** ranks the seven built-in checkpoints by fit for this machine and marks the best runnable one; each row shows VRAM requirement, size, status, license and a manual download link/page.
+3. **Download:** background download into the active ComfyUI `models\checkpoints` folder (or `%LOCALAPPDATA%\StoryLoom\data\models\checkpoints`), with resume, mirror and local-proxy fallback, progress/speed/ETA, cancel, and SHA-256 verification. The page can also open the download page or copy the link for manual downloading, and lets you choose another models folder.
+4. **Connect and debug:** `Detect service`, `Start ComfyUI` and `Connect and test` discover local portable/desktop installations, start the service, write provider/model/workflow to `config.toml`, and run the config/service/workflow/checkpoint checks plus a test generation.
+
+The bundled catalog (`storyloom/resources/models.json`) is the only source of download URLs and SHA-256 digests. Only these model ids and discovered ComfyUI installations are used; the agent tools never accept arbitrary URLs, paths or commands. Download proxy candidates are read from Windows Internet settings (`ProxyServer` / PAC origin) — Hugging Face direct first, then hf-mirror.com, then local proxies. The desktop app stays offline until you explicitly start a download or connect ComfyUI.
 
 Article formatting is stored as portable inline markup in the article content (for example `<span style="color:#d24747">…</span>`, `<b>…</b>` and `![alt](images/articles/….png)`); plain text remains plain, and AI features always read the text without markup. Inserted pictures live in `data/images/articles/` and are included in full backups. If an image file is missing, the editor shows its Markdown reference as readable text instead of dropping it.
 
@@ -50,7 +61,7 @@ python -m venv .venv
 .venv\Scripts\python scripts/smoke_native_windows.py
 ```
 
-The build script uses PyInstaller in `--onedir --windowed` mode. It includes SQL migrations and packaged styles/workflows, but explicitly excludes FastAPI, uvicorn, Starlette, pywebview, and browser assets. It embeds the original application icon/version information, project license, and dependency notices, then writes a ZIP in `dist/desktop`. Build output is gitignored.
+The build script uses PyInstaller in `--onedir --windowed` mode. It includes SQL migrations, packaged styles/workflows and the local model catalog (`resources/models.json`), but explicitly excludes FastAPI, uvicorn, Starlette, pywebview, and browser assets. It embeds the original application icon/version information, project license, and dependency notices, then writes a ZIP in `dist/desktop`. Build output is gitignored.
 
 The native smoke test extracts the final ZIP, launches it with a temporary `LOCALAPPDATA`, waits for the real `StoryLoom` window, closes it with `WM_CLOSE`, and checks exit code 0. It verifies that no server/browser components or user data are bundled, then exercises isolated SQLite migrations, streaming writing, three-scene prompts, an agent illustration turn, export, image generation, backup/restore, character extraction, relationship mapping, profile merging, and the relationship-network CRUD.
 

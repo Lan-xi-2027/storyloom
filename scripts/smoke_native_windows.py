@@ -159,14 +159,14 @@ def main() -> None:
                 name.lower().endswith((".db", ".sqlite", ".env", "config.toml")) for name in names
             )
             forbidden = (
-                "fastapi",
-                "uvicorn",
-                "starlette",
                 "webview",
                 "web/templates",
                 "web/static",
             )
             assert not any(any(part in name.lower() for part in forbidden) for name in names)
+            normalized = [name.replace("\\", "/").lower() for name in names]
+            assert any(name.endswith("storyloom/mobile/static/index.html") for name in normalized)
+            assert not any("mobile_sync.json" in name for name in normalized)
             package.extractall(root / "unpacked")
         executable = root / "unpacked" / "StoryLoom" / "StoryLoom.exe"
         assert executable.is_file()
@@ -174,12 +174,17 @@ def main() -> None:
         environment["LOCALAPPDATA"] = str(root / "local-data")
         environment.pop("STORYLOOM_CONFIG", None)
         environment.pop("STORYLOOM_LLM_API_KEY", None)
-        process = subprocess.Popen([str(executable), "--demo"], cwd=root, env=environment)
+        # Start minimized without activating so the smoke test never steals focus
+        # from whatever the user has open on screen.
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = 7  # SW_SHOWMINNOACTIVE
+        process = subprocess.Popen(
+            [str(executable), "--demo"], cwd=root, env=environment, startupinfo=startup
+        )
         try:
             handle = window_handle(process.pid)
             assert process.poll() is None
-            ctypes.windll.user32.ShowWindow(handle, 5)
-            ctypes.windll.user32.SetForegroundWindow(handle)
             time.sleep(2)
             ctypes.windll.user32.PostMessageW(handle, WM_CLOSE, 0, 0)
             process.wait(timeout=20)
@@ -200,7 +205,10 @@ def main() -> None:
             connection.close()
         print(f"PASS: packaged native executable {__version__}")
         print("PASS: native StoryLoom window opened and WM_CLOSE exited with code 0")
-        print("PASS: no web server, WebView, browser frontend, or bundled user data")
+        print(
+            "PASS: mobile static assets bundled; no WebView, legacy web frontend or "
+            "bundled user data"
+        )
         print(
             "PASS: isolated SQLite, streaming writing, prompts, image, agent, "
             "export, backup/restore, character outfit"

@@ -38,6 +38,16 @@ try:  # The deployment backend is optional for minimal native builds.
 except ImportError:  # pragma: no cover - only when the backend is absent
     _LocalImageService = None
 
+try:  # LOFTER browser automation is optional when Playwright is absent.
+    from storyloom.lofter import LofterService as _LofterService
+except ImportError:  # pragma: no cover - only when the integration is absent
+    _LofterService = None
+
+try:  # Mobile sync (optional LAN server); FastAPI/uvicorn load only on start().
+    from storyloom.mobile import MobileSyncService as _MobileSyncService
+except ImportError:  # pragma: no cover - only when the web stack is absent
+    _MobileSyncService = None
+
 
 def _create_localgen(config: StoryConfig) -> Any:
     """Build the local image deployment service, falling back to None on failure."""
@@ -67,6 +77,18 @@ class NativeRuntime:
         self.images = ImageService(self.database, config)
         self.agent = AgentService(self.database, config)
         self.localgen = _create_localgen(config)
+        self.lofter: Any = None
+        if _LofterService is not None:
+            try:
+                self.lofter = _LofterService(config, self.database)
+            except Exception:  # keep the workbench usable if the browser layer fails
+                self.lofter = None
+        self.mobile_sync: Any = None
+        if _MobileSyncService is not None:
+            try:
+                self.mobile_sync = _MobileSyncService(self)
+            except Exception:  # keep the workbench usable if the LAN server fails
+                self.mobile_sync = None
         self._image_loop = asyncio.new_event_loop()
         self._image_thread = threading.Thread(
             target=self._run_image_loop, name="storyloom-native-images", daemon=True
@@ -328,6 +350,16 @@ class NativeRuntime:
             await asyncio.gather(*tasks, return_exceptions=True)
 
     def close(self) -> None:
+        lofter = getattr(self, "lofter", None)
+        if lofter is not None:
+            with contextlib.suppress(Exception):
+                lofter.close()
+            self.lofter = None
+        mobile = getattr(self, "mobile_sync", None)
+        if mobile is not None:
+            with contextlib.suppress(Exception):
+                mobile.close()
+            self.mobile_sync = None
         if self._image_thread.is_alive():
             future = asyncio.run_coroutine_threadsafe(self._cancel_image_tasks(), self._image_loop)
             try:

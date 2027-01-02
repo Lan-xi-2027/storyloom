@@ -68,7 +68,7 @@ _PROFILE_FIELDS: tuple[tuple[str, str], ...] = (
     ("age", "Age"),
     ("gender", "Gender"),
     ("summary", "Summary"),
-    ("appearance", "Appearance"),
+    ("appearance", "Appearance (face, hair, build)"),
     ("outfit", "Current outfit setting"),
     ("notes", "Notes"),
 )

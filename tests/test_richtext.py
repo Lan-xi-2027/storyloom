@@ -193,18 +193,40 @@ def test_articles_unsaved_guard_and_chapter_saving(tmp_path, monkeypatch):
         assert stored["content"] == "章节新内容。!"
         assert app.runtime.articles.get(first["id"])["content"] == first["content"]
 
+        # v3.0: selecting another item auto-saves the pending edit silently
+        # instead of asking whether to save or discard it.
+        prompts: list[str] = []
+        monkeypatch.setattr(
+            "storyloom.native.articles.messagebox.askyesnocancel",
+            lambda *args, **kwargs: prompts.append("prompted") or None,
+        )
         page.editor.text.insert("end-1c", "?")
         app.root.update()
         assert page.editor.dirty
-        monkeypatch.setattr(
-            "storyloom.native.articles.messagebox.askyesnocancel",
-            lambda *args, **kwargs: None,
-        )
         page.tree.selection_set(f"article:{second['id']}")
         page.select_item()
+        assert prompts == []
+        stored = app.runtime.database.fetch_one(
+            "SELECT content FROM chapters WHERE id = ?", (chapter["id"],)
+        )
+        assert stored["content"] == "章节新内容。!?"
+        assert page.current["id"] == second["id"]
+        assert page.chapter_id is None
+        assert not page.editor.dirty
+
+        # The prompt still guards edits that autosave cannot persist (no title);
+        # cancel keeps the editor, discard switches away.
+        page.load_article(first["id"], chapter)
+        page.title.delete(0, "end")
+        page.editor.text.insert("end-1c", "?")
+        app.root.update()
+        assert page.editor.dirty
+        page.tree.selection_set(f"article:{second['id']}")
+        page.select_item()
+        assert prompts == ["prompted"]
         assert page.current["id"] == first["id"]
         assert page.chapter_id == chapter["id"]
-        assert page.editor.dump_content() == "章节新内容。!?"
+        assert page.editor.dump_content().endswith("?")
         assert page.tree.selection() == (f"chapter:{chapter['id']}",)
 
         monkeypatch.setattr(
@@ -216,6 +238,10 @@ def test_articles_unsaved_guard_and_chapter_saving(tmp_path, monkeypatch):
         assert page.current["id"] == second["id"]
         assert page.chapter_id is None
         assert not page.editor.dirty
+        stored = app.runtime.database.fetch_one(
+            "SELECT content FROM chapters WHERE id = ?", (chapter["id"],)
+        )
+        assert stored["content"] == "章节新内容。!?"  # the discarded edit never reached storage
     finally:
         if app is not None:
             app.close()

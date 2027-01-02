@@ -28,13 +28,16 @@ NAV_NAMES = (
     "articles",
     "writing",
     "agent",
+    "lofter",
     "characters",
     "relations",
     "prompts",
     "styles",
     "images",
     "localgen",
+    "appearance",
     "settings",
+    "mobile",
 )
 
 
@@ -330,18 +333,18 @@ def test_native_localgen_navigation_page_and_shortcuts(tmp_path, monkeypatch):
 
     names = [item[0] for item in NAV_ITEMS]
     assert names == list(NAV_NAMES)
-    assert len(NAV_ITEMS) == 10
+    assert len(NAV_ITEMS) == 13
     entries = {item[0]: item for item in NAV_ITEMS}
     assert entries["localgen"] == ("localgen", "◫", "nav.localgen")
     assert names.index("localgen") == names.index("images") + 1
     assert NativeApplication.PAGE_CLASSES["localgen"] is LocalImagePage
     assert NativeApplication.NAV_GROUPS == (
-        ("nav.group.workspace", ("articles", "writing", "agent")),
+        ("nav.group.workspace", ("articles", "writing", "agent", "lofter")),
         (
             "nav.group.studio",
             ("characters", "relations", "prompts", "styles", "images", "localgen"),
         ),
-        ("nav.group.system", ("settings",)),
+        ("nav.group.system", ("appearance", "settings", "mobile")),
     )
     domains = NativeApplication._AGENT_TOOL_DOMAINS
     assert domains["inspect_local_image_environment"] == "localgen"
@@ -587,7 +590,7 @@ def test_native_navigation_ten_items_fit(tmp_path, monkeypatch, scaling, geometr
         root = app.root
         root.update_idletasks()
         root.update()
-        assert len(app.nav_items) == 10
+        assert len(app.nav_items) == 13
         assert app.nav_buttons["localgen"]["text"] == app.t("nav.localgen")
         assert app.nav_buttons["settings"]["text"] == app.t("nav.settings")
         footer = app.navigation.winfo_children()[-1]

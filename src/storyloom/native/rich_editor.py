@@ -514,14 +514,15 @@ class RichEditor(tk.Frame):
 
     def _set_dirty(self, value: bool) -> None:
         value = bool(value)
-        if self._dirty == value:
-            return
+        changed = self._dirty != value
         self._dirty = value
-        if hasattr(self, "state_label"):
+        if changed and hasattr(self, "state_label"):
             self.state_label.configure(
                 text=self.t("editor.unsaved") if value else self.t("editor.saved"),
                 foreground=COLORS["warning"] if value else COLORS["success"],
             )
+        # Notify on every edit (not only on the dirty flip) so the owner can
+        # reset its autosave debounce timer after keystrokes and title edits.
         if self.on_change is not None:
             self.on_change(value)
 

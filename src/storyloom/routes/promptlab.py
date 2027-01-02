@@ -118,6 +118,7 @@ async def generate(payload: GenerateInput, request: Request) -> dict:
         )
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    allow_image_generation = bool(getattr(request.app.state, "allow_image_generation", True))
     return service.persist(
         payload.source,
         style,
@@ -126,7 +127,7 @@ async def generate(payload: GenerateInput, request: Request) -> dict:
         payload.chapter_id,
         payload.width,
         payload.height,
-        payload.create_image,
+        payload.create_image and allow_image_generation,
     )
 
 

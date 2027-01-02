@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -21,12 +23,25 @@ from .widgets import (
 
 
 class ArticlesPage(Page):
+    # Autosave tuning: persist shortly after typing pauses, and never let a long
+    # uninterrupted burst go unsaved for more than AUTOSAVE_MAX_WAIT_SECONDS.
+    AUTOSAVE_IDLE_SECONDS = 0.9
+    AUTOSAVE_MAX_WAIT_SECONDS = 5.0
+    AUTOSAVE_POLL_MS = 300
+
     def _build(self) -> None:
         self.current: dict[str, Any] | None = None
         self.chapter_id: int | None = None
         self._current_node: str | None = None
         self._pending_programmatic: str | None = None
         self._loading_title = False
+        self._autosave_job: str | None = None
+        self._autosave_first_change: float | None = None
+        self._autosave_last_change = 0.0
+        self._autosave_saving = False
+        self._autosave_waiting_title = False
+        self._saved_markup = ""
+        self._saved_title = ""
         self.heading(self.t("nav.library"), self.t("library.subtitle"))
         panes = ttk.Panedwindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
@@ -133,6 +148,7 @@ class ArticlesPage(Page):
             data_dir=self.runtime.data_dir,
             height=18,
             on_status=self.app.set_status,
+            on_change=self._on_editor_change,
             library_images=self._library_images,
         )
         self.editor.pack(fill="both", expand=True)
@@ -150,8 +166,90 @@ class ArticlesPage(Page):
         return bool(getattr(self.editor, "dirty", False))
 
     def confirm_leave(self) -> bool:
-        """Save, discard, or cancel pending changes before leaving the editor."""
+        """Flush pending edits automatically; only prompt when autosave cannot."""
+        if not self.editor.dirty:
+            return True
+        if self.autosave_now():
+            return True
         return self._confirm_leave()
+
+    def flush_autosave(self) -> bool:
+        """Persist pending edits right now without any dialog (used on page switches)."""
+        if not self.editor.dirty:
+            return True
+        return self.autosave_now()
+
+    # -- autosave ---------------------------------------------------------------
+    def _on_editor_change(self, dirty: bool) -> None:
+        """Called by the editor on every edit and whenever the dirty flag flips."""
+        if not dirty:
+            self._reset_autosave()
+            return
+        if self.current is None or self._loading_title:
+            return
+        now = time.monotonic()
+        if self._autosave_first_change is None:
+            self._autosave_first_change = now
+        self._autosave_last_change = now
+        self._schedule_autosave()
+
+    def _schedule_autosave(self, delay_ms: int | None = None) -> None:
+        if self._autosave_job is not None or self._closed:
+            return
+        with contextlib.suppress(tk.TclError):
+            self._autosave_job = self.after(
+                delay_ms if delay_ms is not None else self.AUTOSAVE_POLL_MS,
+                self._autosave_tick,
+            )
+
+    def _reset_autosave(self) -> None:
+        self._autosave_first_change = None
+        self._autosave_last_change = 0.0
+        self._autosave_waiting_title = False
+        if self._autosave_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.after_cancel(self._autosave_job)
+            self._autosave_job = None
+
+    def _autosave_tick(self) -> None:
+        self._autosave_job = None
+        if self._closed or self.current is None or not self.editor.dirty:
+            self._autosave_first_change = None
+            return
+        if self._autosave_saving:
+            self._schedule_autosave(200)
+            return
+        now = time.monotonic()
+        first = self._autosave_first_change if self._autosave_first_change is not None else now
+        idle = now - self._autosave_last_change
+        if idle >= self.AUTOSAVE_IDLE_SECONDS or now - first >= self.AUTOSAVE_MAX_WAIT_SECONDS:
+            self.autosave_now()
+        else:
+            self._schedule_autosave()
+
+    def autosave_now(self) -> bool:
+        """Silently persist the open article/chapter. Never shows a modal dialog."""
+        if self.current is None or not self.editor.dirty:
+            self._reset_autosave()
+            return True
+        if self._autosave_saving:
+            return False
+        if not self.title.get().strip():
+            if not self._autosave_waiting_title:
+                self._autosave_waiting_title = True
+                self.app.set_status(self.t("library.autosaveNeedTitle"))
+            self._schedule_autosave(self.AUTOSAVE_POLL_MS)
+            return False
+        self._autosave_saving = True
+        try:
+            saved = self._persist(autosave=True)
+        finally:
+            self._autosave_saving = False
+        if saved:
+            self._reset_autosave()
+        else:
+            self._schedule_autosave(self.AUTOSAVE_POLL_MS * 2)
+        return saved
 
     def refresh_list(self, select_id: int | str | None = None) -> None:
         self.tree.delete(*self.tree.get_children())
@@ -191,6 +289,8 @@ class ArticlesPage(Page):
         if not self._node_exists(self._current_node):
             self._clear_editor()
             return
+        if not force and self._editor_matches_storage():
+            return
         self._load_node(self._current_node)
 
     def force_reload(self) -> None:
@@ -219,6 +319,31 @@ class ArticlesPage(Page):
             return
         self.editor.mark_dirty()
 
+    def _editor_matches_storage(self) -> bool:
+        """True when the editor already equals what is stored (no reload needed)."""
+        if self.current is None:
+            return False
+        try:
+            kind, raw_id = (self._current_node or "").split(":", 1)
+            identifier = int(raw_id)
+        except (ValueError, AttributeError):
+            return False
+        stored: dict[str, Any] | None
+        if kind == "chapter":
+            stored = self.runtime.database.fetch_one(
+                "SELECT title, content FROM chapters WHERE id = ?", (identifier,)
+            )
+        else:
+            stored = self.runtime.database.fetch_one(
+                "SELECT title, content FROM articles WHERE id = ?", (identifier,)
+            )
+        if stored is None:
+            return False
+        return (
+            str(stored.get("title") or "") == self.title.get().strip()
+            and str(stored.get("content") or "") == self.editor.dump_content()
+        )
+
     def _confirm_leave(self) -> bool:
         if not self.editor.dirty:
             return True
@@ -238,6 +363,7 @@ class ArticlesPage(Page):
             self.tree.see(self._current_node)
 
     def _clear_editor(self) -> None:
+        self._reset_autosave()
         self.current = None
         self.chapter_id = None
         self._current_node = None
@@ -250,7 +376,7 @@ class ArticlesPage(Page):
         self._update_meta(None)
 
     def new_article(self) -> None:
-        if not self._confirm_leave():
+        if not self.confirm_leave():
             return
         title = simpledialog.askstring(self.t("library.new"), self.t("common.title"), parent=self)
         if not title or not title.strip():
@@ -261,7 +387,7 @@ class ArticlesPage(Page):
         self.editor.focus_editor()
 
     def import_article(self) -> None:
-        if not self._confirm_leave():
+        if not self.confirm_leave():
             return
         filename = filedialog.askopenfilename(
             parent=self,
@@ -282,7 +408,7 @@ class ArticlesPage(Page):
         self.load_article(article["id"])
 
     def import_articles(self) -> None:
-        if not self._confirm_leave():
+        if not self.confirm_leave():
             return
         filenames = filedialog.askopenfilenames(
             parent=self,
@@ -362,7 +488,7 @@ class ArticlesPage(Page):
             return
         if node == self._current_node:
             return
-        if not self._confirm_leave():
+        if not self.confirm_leave():
             self._restore_selection()
             return
         self._load_node(node)
@@ -392,6 +518,7 @@ class ArticlesPage(Page):
         if not article:
             self._clear_editor()
             return False
+        self._reset_autosave()
         self.current = article
         self.chapter_id = chapter["id"] if chapter else None
         selected = chapter or article
@@ -405,6 +532,8 @@ class ArticlesPage(Page):
         finally:
             self._loading_title = False
         self.editor.load(selected["content"])
+        self._saved_markup = str(selected.get("content") or "")
+        self._saved_title = str(selected.get("title") or "")
         self._update_meta(selected)
         return True
 
@@ -420,16 +549,26 @@ class ArticlesPage(Page):
         self.meta_label.configure(text="   ·   ".join(pieces))
 
     def save(self) -> bool:
+        """Manual save (Ctrl+S / Save button): validates and reports errors."""
+        return self._persist(autosave=False)
+
+    def _persist(self, *, autosave: bool = False) -> bool:
         title = self.title.get().strip()
         if not title:
-            self.app.show_error(self.t("common.title"))
+            if autosave:
+                self.app.set_status(self.t("library.autosaveNeedTitle"))
+            else:
+                self.app.show_error(self.t("common.title"))
             return False
         markup = self.editor.dump_content()
         selected: dict[str, Any] | None = None
         if self.chapter_id:
             updated = self.runtime.articles.update_chapter(self.chapter_id, title, markup)
             if updated is None:
-                self.app.show_error(self.t("library.missing"))
+                if autosave:
+                    self.app.set_status(self.t("library.autosaveFailed"))
+                else:
+                    self.app.show_error(self.t("library.missing"))
                 return False
             article_id = self.current["id"] if self.current else None
             self.current = self.runtime.articles.get(article_id) if article_id else None
@@ -438,7 +577,10 @@ class ArticlesPage(Page):
             article_id = self.current["id"]
             updated = self.runtime.articles.update(article_id, title, markup)
             if updated is None:
-                self.app.show_error(self.t("library.missing"))
+                if autosave:
+                    self.app.set_status(self.t("library.autosaveFailed"))
+                else:
+                    self.app.show_error(self.t("library.missing"))
                 return False
             self.current = updated
             selected = updated
@@ -448,10 +590,17 @@ class ArticlesPage(Page):
             self.current = article
             self._current_node = f"article:{article_id}"
             selected = self.runtime.articles.get(article_id)
+            self._saved_markup = markup
+            self._saved_title = title
+        self._saved_markup = markup
+        self._saved_title = title
         self.editor.mark_saved()
         self._update_meta(selected)
         self.refresh_list(self._current_node)
-        self.app.set_status(self.t("library.saved"))
+        if autosave:
+            self.app.set_status(self.t("library.autosaved").format(time=time.strftime("%H:%M:%S")))
+        else:
+            self.app.set_status(self.t("library.saved"))
         return True
 
     def delete(self) -> None:
@@ -473,7 +622,7 @@ class ArticlesPage(Page):
         if not self.current:
             self.app.show_error(self.t("library.select"))
             return
-        if not self._confirm_leave():
+        if not self.confirm_leave():
             return
         title = simpledialog.askstring(
             self.t("library.chapter"), self.t("common.title"), parent=self
@@ -499,15 +648,18 @@ class ArticlesPage(Page):
         if not selection:
             return
         node = selection[0]
+        # Pending edits are auto-saved when leaving a page; only block when
+        # autosave could not persist them (for example an empty title).
+        if node != self._current_node and self.editor.dirty and not self.flush_autosave():
+            self._restore_selection()
+            return
         if node == self._pending_programmatic:
             self._pending_programmatic = None
         if node == self._current_node:
             return
-        if self.editor.dirty:
-            self._restore_selection()
-            return
         self._load_node(node)
 
     def close(self) -> None:
+        self._reset_autosave()
         self.editor.close()
         super().close()

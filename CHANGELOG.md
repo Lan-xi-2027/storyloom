@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.0.0] - 2027-01-03
+
+LOFTER publishing, reliable autosave, a separate appearance field for character art, deep interface theming, and a phone companion served over the local network.
+
+### Added
+
+- **LOFTER integration (desktop).** A new **LOFTER** page signs in through your own local browser (Playwright-driven Edge/Chrome with a persistent profile), reads the LOFTER draft box, imports selected drafts into the article library (idempotent via `platform_links`, with batch selection and per-item progress), and publishes an article through the text composer in one of three modes: pre-fill only (recommended), save as draft, or auto-publish with result verification. Publishing limits and warnings are shown before you confirm; images are never uploaded to the LOFTER host and appear as `[图片]` placeholders. Diagnostics (`latest.json`, redacted) are written under the data directory. Long-form articles and long-series chapters are not automated yet.
+- **Autosave for the native editor.** Edits are saved automatically after about 0.9 s of typing pause, at most 5 s of continuous typing, and when switching article, page, or closing the window. New untitled drafts are created on first save; failures are reported in the status bar without a modal, and the unsaved text stays in the editor.
+- **Appearance field for character profiles.** A new **Appearance (face · hair · build)** field — face, hair, eye colour, skin, build, apparent age and demeanour, never clothing — is used by character extraction prompts, the prompt workshop, writing, and the creative agent. The **Outfit** field now holds only clothing and accessories, and both fields are independent tabs in the character workspace.
+- **Theme engine and Appearance page (desktop, new in 3.0).** Deep interface customisation with 42 independent colour tokens (per-element colour pickers plus hex input, single-token restore and restore-all), six built-in presets (including a starry night theme), backgrounds (solid, gradient in two colours with angle, local image, and animated aurora / flow / stardust with speed and pause), frosted-glass panel strength, and live preview. Appearance is persisted in the data directory and restored on start. Tk has no per-widget alpha, so glass uses blended panel colours sampled from the background; the wallpaper shows through the shell margin and the preview.
+- **Phone companion over the local network (desktop + phone web app).** A **Mobile sync** page in the sidebar starts and stops a LAN server (uvicorn in a background thread, default port 8787, automatic port fallback), shows the LAN addresses, the pairing token and a QR code (copyable when `qrcode`/Pillow are missing), and explains Wi-Fi, firewall, AP-isolation and security requirements. After pairing, a phone on the same Wi-Fi opens the responsive phone app in a browser: article library, rich-text reading and plain-text editing with autosave, streaming AI writing, AI assistant with tool calling, character profiles (appearance and outfit tabs, AI extraction, AI organise/merge, AI costume setting with up to six reference photos), relationship network, prompt workshop (prompt-only — no image generation), style templates, AI provider settings, and the LOFTER flow. The phone shares the same database and all changes appear on the desktop immediately.
+- **Phone-specific API and security.** Every `/api/*` request requires a private/loopback client address (public addresses are refused with 403) and, except `GET /api/mobile/ping` and the static `/m/` app, a pairing token (`X-StoryLoom-Token` header or `?token=` query, constant-time compared; 401 JSON otherwise). The token lives in `data/mobile_sync.json` (never in portable backups), can be regenerated from the page (existing pairs drop immediately), and the server is off by default; if you leave it on, it starts again with the desktop. The phone app has no image-generation, image-library, setup, or backup endpoints; the creative agent on the phone hides and refuses the six image/local-image tools, and prompt-history `create_image` is forced to `false`.
+- **Mobile-sync docs.** `docs/MOBILE.md` documents the architecture, API, routes, wiring, tests and limitations.
+- **Bilingual interface.** All new labels, buttons, statuses and error hints (LOFTER, appearance, theme, mobile sync) are translated in English and Chinese.
+
+### Changed
+
+- Version 3.0.0. The desktop sidebar now has thirteen entries (LOFTER, Appearance, Mobile sync added); compact navigation thresholds keep them visible at 1080×700 and high DPI.
+- `NativeRuntime` owns `lofter` and `mobile_sync`; closing the window closes the phone server and the LOFTER browser worker. Phone writes wake the desktop Tk thread through a coalesced refresh (articles, characters, relations, prompts, settings, LOFTER and assistant-tool changes).
+- Windows portable builds now bundle FastAPI, uvicorn, Starlette, `qrcode` and the LOFTER browser driver plus `storyloom/mobile/static`; the legacy browser frontend (`web/`) is still excluded. The packaged app still opens no server unless you enable Mobile sync.
+- `AgentService` accepts `disabled_tools` (default empty, so desktop and web behaviour is unchanged); the prompt workshop's `create_image` flag is ignored when the app has `allow_image_generation = False`.
+- The portable README, desktop notes and readmes document the new features and their limits.
+
+### Security
+
+- The mobile server binds `0.0.0.0` only to serve the local network and is reachable only from private/loopback addresses; there is no TLS, so use it only on a network you trust. The QR code and URLs include the pairing token; regenerate it to revoke paired phones.
+- The phone can update the provider settings (base URL, model, API key) — the key is stored through the same DPAPI credential store and is never returned by the phone API; only a fixed masked hint and a "configured" flag are exposed. Phone-side LOFTER login opens the login page on the computer, not on the phone.
+- Portable backups exclude `mobile_sync.json`, the LOFTER browser profile and credentials.
+- LOFTER has no public API; login, draft reading and publishing depend on LOFTER's web UI and are heuristic. No password or verification bypass is stored; diagnostics are redacted.
+
 ## [2.0.0] - 2027-01-01
 
 Local image deployment assistant: check this computer's hardware, recommend a local model, download it and connect ComfyUI from the desktop app or through the creative agent.

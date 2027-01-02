@@ -104,7 +104,7 @@ _FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("age", "Age"),
     ("gender", "Gender"),
     ("summary", "Summary"),
-    ("appearance", "Appearance"),
+    ("appearance", "Appearance (face, hair, build)"),
     ("outfit", "Outfit"),
     ("personality", "Personality"),
     ("background", "Background"),
@@ -276,10 +276,15 @@ def characters_messages(text: str) -> list[dict[str, str]]:
         '- "age": age or age range, e.g. "22岁" or "推测约20岁"\n'
         '- "gender": gender\n'
         '- "summary": overall introduction in 2-4 sentences\n'
-        '- "appearance": detailed look: hair, eyes, height, build and distinguishing '
-        "features\n"
-        '- "outfit": clothing and accessories head to toe: garments, colours, materials, '
-        "patterns, footwear and carried items\n"
+        '- "appearance": ONLY what the character physically looks like: face shape and '
+        "features, eyes (colour, shape, lashes), eyebrows, nose, lips, skin tone, hair "
+        "(colour, length, style, bangs), height, build, posture, apparent age, and body "
+        "marks such as scars or tattoos. Describe the person, never their clothes. Do NOT "
+        "mention garments, uniforms, accessories, jewellery, bags, weapons or props here; "
+        'those belong in "outfit".\n'
+        '- "outfit": ONLY clothing and accessories worn or carried, head to toe: garments, '
+        "colours, materials, patterns, footwear, jewellery, bags, weapons and props, with "
+        "how they are worn. Do not repeat hair, face or body traits here.\n"
         '- "personality": detailed personality: traits, habits, values, likes and dislikes, '
         "how they treat others, strengths and flaws\n"
         '- "background": past, family, experiences and current situation\n'

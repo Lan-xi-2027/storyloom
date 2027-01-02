@@ -137,7 +137,13 @@ class CharactersPage(Page):
         self._text_into(basics, "characters.summary", "summary", height=4)
         self._text_into(basics, "characters.voice", "voice", height=3)
         self._text_into(basics, "characters.catchphrases", "catchphrases", height=3)
-        self._text_into(look, "characters.appearance", "appearance", height=7)
+        self._text_into(
+            look,
+            "characters.appearance",
+            "appearance",
+            height=7,
+            hint_key="characters.appearanceHint",
+        )
         self._text_into(
             look,
             "characters.outfit",

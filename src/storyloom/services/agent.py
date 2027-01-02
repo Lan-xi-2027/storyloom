@@ -7,7 +7,7 @@ import contextlib
 import inspect
 import json
 import re
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from typing import Any
 
 from storyloom.config import StoryConfig
@@ -60,6 +60,9 @@ TOOL_CHANGED_DOMAINS: dict[str, str] = {
     "download_local_image_model": "localgen",
     "setup_local_image_backend": "localgen",
 }
+
+# Returned instead of running a tool that the current client has disabled.
+DISABLED_TOOL_RESULT: dict[str, str] = {"error": "This tool is disabled on this client."}
 
 SYSTEM_PROMPT = """You are StoryLoom's creative agent, embedded in a local-first writing \
 studio. You help the user write, revise, organize, and illustrate articles.
@@ -1439,6 +1442,19 @@ def tool_changed_domain(name: str, ok: bool = True) -> str | None:
     return TOOL_CHANGED_DOMAINS.get(name)
 
 
+def _disabled_tools_note(names: Iterable[str]) -> str:
+    """System-prompt addendum for clients that turned desktop-only tools off."""
+    listed = ", ".join(sorted(names))
+    return (
+        "\n\nClient restrictions (these override older instructions and tool history): this "
+        "client has some desktop-only features turned off. The following tools are disabled and "
+        f"must not be called: {listed}. If the user asks for something that needs one of them, "
+        "say briefly that it is unavailable on this client instead of calling the tool. "
+        "Drafting image prompts with draft_image_prompts is still allowed when it is not listed: "
+        "it only writes prompt text and never renders an image."
+    )
+
+
 class AgentService:
     """Persist agent conversations and run the tool-calling loop."""
 
@@ -1448,10 +1464,12 @@ class AgentService:
         config: StoryConfig,
         *,
         provider: LLMProvider | None = None,
+        disabled_tools: Iterable[str] = (),
     ):
         self.db = database
         self.config = config
         self.provider = provider
+        self.disabled_tools: frozenset[str] = frozenset(str(name) for name in disabled_tools)
 
     # -- conversation persistence -------------------------------------------------
 
@@ -1551,7 +1569,19 @@ class AgentService:
             "\n\nCurrent image backend status (live, overrides older tool errors in the "
             f"history): {self._image_backend_status()}."
         )
+        if self.disabled_tools:
+            prompt += _disabled_tools_note(self.disabled_tools)
         return prompt
+
+    def _tool_schemas(self) -> list[dict[str, Any]]:
+        """Tool schemas sent to the model; tools disabled on this client are hidden."""
+        if not self.disabled_tools:
+            return TOOL_SCHEMAS
+        return [
+            schema
+            for schema in TOOL_SCHEMAS
+            if str((schema.get("function") or {}).get("name") or "") not in self.disabled_tools
+        ]
 
     def _image_backend_status(self) -> str:
         """Describe the image backend right now, probing local services when unset."""
@@ -1582,7 +1612,9 @@ class AgentService:
 
         async def runner() -> None:
             try:
-                result = await provider.chat_tools(messages, TOOL_SCHEMAS, on_delta=on_delta)
+                result = await provider.chat_tools(
+                    messages, self._tool_schemas(), on_delta=on_delta
+                )
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -1742,7 +1774,7 @@ class AgentService:
                         with contextlib.suppress(asyncio.CancelledError, Exception):
                             await task
             else:
-                reply = await provider.chat_tools(messages, TOOL_SCHEMAS)
+                reply = await provider.chat_tools(messages, self._tool_schemas())
             if reply is None:  # pragma: no cover - defensive
                 raise RuntimeError("The provider returned no reply.")
             reply_text, tail = _reconcile_reply_text(reply.content or "", "".join(streamed_parts))
@@ -1789,8 +1821,13 @@ class AgentService:
                     "arguments": call.arguments,
                 }
                 try:
-                    result = await toolbox.execute(call.name, call.arguments)
-                    ok = True
+                    if call.name in self.disabled_tools:
+                        # The model ignored the filtered schema list: refuse without executing.
+                        result = dict(DISABLED_TOOL_RESULT)
+                        ok = False
+                    else:
+                        result = await toolbox.execute(call.name, call.arguments)
+                        ok = True
                 except Exception as exc:
                     result = {"error": str(exc)[:2000]}
                     ok = False

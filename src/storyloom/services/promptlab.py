@@ -66,7 +66,10 @@ PROMPT_SYSTEM = (
     "example 'Lan Xi, the crouching girl') so every scene stays unambiguous. You may add "
     "plausible, consistent visual details (camera choice, lighting, textures, background "
     "elements) that make the image richer; mention the main additions in notes.\n"
-    "- Keep each character's appearance and outfit wording consistent across all scenes.\n"
+    "- Keep each character's appearance (face, eyes, hair, build) and outfit (clothing and "
+    "accessories) separate and consistent across all scenes: the appearance block describes "
+    "what the person looks like, the outfit block describes what they wear. Never describe "
+    "clothing as body features or drop the appearance details when a profile provides them.\n"
     "- negative_en: a thorough English negative prompt with at least 20 comma-separated "
     "items: anatomy errors (extra fingers, fused fingers, deformed hands, extra limbs, "
     "missing limbs), artifacts (blurry, lowres, jpeg artifacts, watermark, signature, logo, "
@@ -102,8 +105,8 @@ _IMAGE_CHARACTER_FIELDS: tuple[tuple[str, str], ...] = (
     ("role", "Role"),
     ("age", "Age"),
     ("gender", "Gender"),
-    ("appearance", "Appearance"),
-    ("outfit", "Outfit"),
+    ("appearance", "Appearance (face, hair, eyes, build — never clothing)"),
+    ("outfit", "Outfit (clothing, accessories and props)"),
     ("summary", "Summary"),
 )
 
@@ -137,8 +140,9 @@ def image_character_context(characters: list[dict[str, Any]] | None) -> str:
     if not blocks:
         return ""
     return (
-        "Character profiles (match these names, ages, appearances and outfits exactly in "
-        "every scene; do not contradict them or invent different clothing):\n\n"
+        "Character profiles (match these names, ages and appearances — face, eyes, hair, "
+        "skin, build — and outfits exactly in every scene; do not contradict them, do not "
+        "turn clothing into physical traits, and do not invent different clothing):\n\n"
         + "\n\n".join(blocks)
     )
 

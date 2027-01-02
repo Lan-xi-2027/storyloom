@@ -1,4 +1,4 @@
-StoryLoom 2.0.0 - Windows native portable application
+StoryLoom 3.0.0 - Windows native portable application
 ====================================================
 
 Run StoryLoom.exe. Python, Node, and WebView2 are not required.
@@ -8,18 +8,39 @@ Closing the native window stops background workers and exits the application.
 
 This build includes a rich-text article editor (font colours, red marking, highlights,
 bold/italic/underline, find and replace, inline images, word counts, font zoom and
-unsaved-change protection), chapter management, streaming AI writing, a tool-calling
-creative assistant, character profiles, a relationship network, AI character
-deduplication, a bilingual prompt workshop, style templates, and an image library.
+unsaved-change protection) with automatic saving, chapter management, streaming AI
+writing, a tool-calling creative assistant, character profiles with separate
+Appearance and Outfit fields, a relationship network, AI character deduplication,
+a bilingual prompt workshop, style templates, and an image library.
 Local and commercial provider presets, one-click model-list fetch, and encrypted key
 storage are available in Settings.
 
-New in 2.0: a Local image page that checks this computer's GPU/VRAM/RAM/CPU/disk,
+New in 3.0:
+- LOFTER page: log in through your own browser (no password is stored and no
+  verification is bypassed), read the draft box, import selected drafts into the
+  article library, and publish an article through the LOFTER text composer
+  (pre-fill only, save as draft, or auto-publish with verification). Images appear
+  as [图片] placeholders and are never uploaded to LOFTER.
+- Editor autosave: saves after about 0.9 s of typing pause, at most 5 s of
+  continuous typing, and when switching article/page or closing the window.
+- Appearance page: 42 colour tokens, six presets, solid/gradient/image/animated
+  backgrounds and frosted-glass panels, saved per workspace.
+- Mobile sync: an optional phone companion on the same Wi-Fi. The server is off by
+  default and starts only when you click Start on the Mobile sync page. The phone
+  app shares this computer's database and AI configuration and has NO image
+  generation, local image, image library or backup. It requires the pairing token
+  shown on the page and accepts only private-network clients; the connection is
+  plain HTTP, so use it only on a trusted network. The token, port and enabled
+  state live in %LOCALAPPDATA%\StoryLoom\data\mobile_sync.json and are excluded
+  from portable backups.
+- LOFTER browser profile and diagnostics live under
+  %LOCALAPPDATA%\StoryLoom\data\lofter (the profile contains your login session
+  and is sensitive; excluded from backups). Diagnostics are redacted.
+
+In 2.0: a Local image page checks this computer's GPU/VRAM/RAM/CPU/disk,
 recommends the best local image model from a verified built-in catalog of seven
 checkpoints (4-17 GB), downloads it in the background with resume and SHA-256
-verification, and connects, starts and tests a local ComfyUI installation (including
-the bundled SD 3.5 and FLUX.1 workflow presets). The creative agent can run the same
-inspect -> download -> connect -> test flow with its own tools.
+verification, and connects, starts and tests a local ComfyUI installation.
 
 Model downloads go to the discovered ComfyUI models\checkpoints folder, or to
 %LOCALAPPDATA%\StoryLoom\data\models\checkpoints when no ComfyUI is installed. Only
@@ -28,8 +49,10 @@ proxy read from Windows settings); no arbitrary URL or folder is accepted. Downl
 start only when you ask for them. ComfyUI is only started from an installation the app
 discovered on this computer.
 
-This is a native Tk desktop application. It does not open a browser, embed WebView,
-start an HTTP server, or listen on a network port.
+This is a native Tk desktop application. It does not open a browser or embed WebView.
+It starts no HTTP server and listens on no network port unless you enable Mobile sync
+on its page. On the phone, the creative assistant's image/local-image tools are
+hidden and refused, and the prompt workshop cannot generate images.
 
 Configuration, articles, generated images, and local preferences:
 %LOCALAPPDATA%\StoryLoom

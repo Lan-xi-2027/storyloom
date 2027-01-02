@@ -126,7 +126,15 @@ def demo_characters() -> dict:
                 "age": "",
                 "gender": "",
                 "summary": "A young traveler on the empty Bellweather platform, carrying an unsigned letter.",
-                "appearance": "",
+                "appearance": (
+                    "In her mid-twenties, tall and slender; dark-brown shoulder-length hair "
+                    "tucked behind one ear, grey-green eyes, a calm, tired expression and a "
+                    "quiet, watchful gaze."
+                ),
+                "outfit": (
+                    "Charcoal-grey wool coat with a turned-up collar, cream cable-knit sweater, "
+                    "dark trousers, and a worn canvas suitcase."
+                ),
                 "personality": "Quiet, observant, and hesitant about leaving.",
                 "background": "She holds an unsigned letter and waits for a train that was reported cancelled.",
                 "relationships": "",
@@ -141,7 +149,14 @@ def demo_characters() -> dict:
                 "age": "",
                 "gender": "",
                 "summary": "A porter who wheels a cart past the locked ticket office and warns Mara about the train.",
-                "appearance": "",
+                "appearance": (
+                    "An older man of medium height with a weathered, lined face, short greying "
+                    "hair, a grey moustache and a brisk, slightly stooped walk."
+                ),
+                "outfit": (
+                    "Dark-blue station uniform jacket with brass buttons, matching trousers, "
+                    "a peaked cap and a small lantern."
+                ),
                 "personality": "",
                 "background": "",
                 "relationships": "",

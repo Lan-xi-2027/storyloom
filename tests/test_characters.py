@@ -42,7 +42,7 @@ def test_migration_creates_characters_table(tmp_path):
         columns = {row[1] for row in connection.execute("PRAGMA table_info(characters)")}
     finally:
         connection.close()
-    assert version == 6
+    assert version == 7
     assert "characters" in tables
     assert "character_relations" in tables
     assert {"age", "gender", "catchphrases", "outfit"}.issubset(columns)

@@ -221,35 +221,41 @@ def test_settings_save_writes_the_explicit_config_path(tmp_path, monkeypatch):
         gc.collect()
 
 
-def test_settings_save_respects_cancelled_unsaved_prompt(tmp_path, monkeypatch):
+def test_settings_save_autosaves_pending_article_edits(tmp_path, monkeypatch):
     pytest.importorskip("tkinter")
     app = None
     try:
         app = _native_app(tmp_path, monkeypatch)
         app.show_page("articles")
         page = app.pages["articles"]
-        page.load_article(app.runtime.articles.list()[0]["id"])
+        article_id = app.runtime.articles.list()[0]["id"]
+        page.load_article(article_id)
         page.editor.text.insert("end-1c", "编辑中")
         app.root.update()
         assert page.editor.dirty
+        prompts: list[str] = []
         monkeypatch.setattr(
-            "storyloom.native.articles.messagebox.askyesnocancel", lambda *args, **kwargs: None
+            "storyloom.native.articles.messagebox.askyesnocancel",
+            lambda *args, **kwargs: prompts.append("prompted") or None,
         )
+        # v3.0: switching pages auto-saves pending article edits silently, so
+        # changing settings no longer needs an unsaved-changes prompt.
         app.show_page("settings")
+        assert prompts == []
+        assert not page.editor.dirty
+        assert "编辑中" in app.runtime.articles.get(article_id)["content"]
         settings = app.pages["settings"]
         settings.language.set("en-US")
         settings.save()
-        assert app.language == "zh-CN"
-        assert app.runtime.articles.get(page.current["id"])["content"] == page.current["content"]
-        app.show_page("articles")
-        assert page.editor.dirty
+        assert app.language == "en-US"
+        assert "编辑中" in app.runtime.articles.get(article_id)["content"]
     finally:
         if app is not None:
             app.close()
         gc.collect()
 
 
-def test_writing_save_does_not_prompt_on_hidden_article_page(tmp_path, monkeypatch):
+def test_writing_save_does_not_prompt_and_edits_are_autosaved(tmp_path, monkeypatch):
     pytest.importorskip("tkinter")
     app = None
     try:
@@ -262,6 +268,9 @@ def test_writing_save_does_not_prompt_on_hidden_article_page(tmp_path, monkeypat
         app.root.update()
         assert page.editor.dirty
         app.show_page("writing")
+        # Leaving the article page persists pending edits to the database.
+        assert not page.editor.dirty
+        assert "未保存" in app.runtime.articles.get(original_id)["content"]
         writing = app.pages["writing"]
         monkeypatch.setattr(
             "storyloom.native.writing.simpledialog.askstring",
@@ -278,12 +287,12 @@ def test_writing_save_does_not_prompt_on_hidden_article_page(tmp_path, monkeypat
         writing.save_article()
         app.root.update()
         assert called == []
-        assert page.editor.dirty
         app.show_page("articles")
         app.root.update()
-        assert page.current["id"] == original_id
-        assert page.editor.dirty
-        assert page.tree.selection() == (f"article:{original_id}",)
+        new_id = writing.article["id"]
+        assert page.current["id"] == new_id
+        assert not page.editor.dirty
+        assert page.tree.selection() == (f"article:{new_id}",)
     finally:
         if app is not None:
             app.close()

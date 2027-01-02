@@ -35,7 +35,11 @@ def sse(event: str, data: dict) -> str:
 
 
 def service(request: Request) -> AgentService:
-    return AgentService(request.app.state.database, request.app.state.config)
+    return AgentService(
+        request.app.state.database,
+        request.app.state.config,
+        disabled_tools=getattr(request.app.state, "disabled_tools", ()) or (),
+    )
 
 
 @router.get("/sessions")

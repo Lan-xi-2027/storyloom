@@ -21,17 +21,23 @@ COLORS = {
     "sidebar": "#13142e",
     "sidebar_hover": "#1f2148",
     "sidebar_active": "#2d3175",
-    "sidebar_text": "#dcDFF4",
+    "sidebar_active_text": "#ffffff",
+    "sidebar_title": "#ffffff",
+    "sidebar_text": "#dcdff4",
     "sidebar_muted": "#8f95bd",
     "sidebar_line": "#282c55",
+    "sidebar_online": "#5eead4",
     "ink": "#181b35",
     "muted": "#5c6382",
     "subtle": "#959cb9",
+    "on_accent": "#ffffff",
+    "on_accent_disabled": "#f4f4ff",
     "accent": "#5a58d6",
     "accent_hover": "#4a48c6",
     "accent_pressed": "#3e3cb4",
     "accent_soft": "#efeeff",
     "accent_ink": "#3a37b8",
+    "accent_disabled": "#b9b8ef",
     "accent_2": "#0ea5a4",
     "accent_2_soft": "#e2f7f6",
     "gold": "#e4a578",
@@ -42,6 +48,8 @@ COLORS = {
     "danger": "#d24747",
     "danger_hover": "#b93a3a",
     "danger_soft": "#fdeeee",
+    "danger_line": "#f1cccc",
+    "danger_line_active": "#e5b3b3",
     "success": "#16824a",
     "success_soft": "#e8f7ef",
     "warning": "#b45309",
@@ -54,13 +62,16 @@ NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("articles", "▤", "nav.library"),
     ("writing", "✎", "nav.writing"),
     ("agent", "◆", "nav.agent"),
+    ("lofter", "✉", "nav.lofter"),
     ("characters", "◉", "nav.characters"),
     ("relations", "◎", "nav.relations"),
     ("prompts", "✦", "nav.prompts"),
     ("styles", "◈", "nav.styles"),
     ("images", "▣", "nav.images"),
     ("localgen", "◫", "nav.localgen"),
+    ("appearance", "◐", "nav.appearance"),
     ("settings", "⚙", "nav.settings"),
+    ("mobile", "▢", "nav.mobile"),
 )
 
 
@@ -338,10 +349,14 @@ class NavButton(tk.Frame):
         command: Callable[[], None],
         *,
         pady: int = 9,
+        compact: bool = False,
     ):
         super().__init__(parent, background=COLORS["sidebar"], cursor="hand2")
         self.command = command
         self.active = False
+        self._compact = compact
+        self._icon_size = 9 if compact else 11
+        self._label_size = 9 if compact else 10
         self.indicator = tk.Frame(self, width=3, background=COLORS["sidebar"])
         self.indicator.pack(side="left", fill="y", padx=(0, 0))
         self.icon = tk.Label(
@@ -349,7 +364,7 @@ class NavButton(tk.Frame):
             text=icon,
             background=COLORS["sidebar"],
             foreground=COLORS["sidebar_muted"],
-            font=(FONT_FAMILY, 11),
+            font=(FONT_FAMILY, self._icon_size),
             width=2,
             anchor="center",
         )
@@ -359,7 +374,7 @@ class NavButton(tk.Frame):
             text=text,
             background=COLORS["sidebar"],
             foreground=COLORS["sidebar_text"],
-            font=(FONT_FAMILY, 10),
+            font=(FONT_FAMILY, self._label_size),
             anchor="w",
         )
         self.label.pack(side="left", fill="x", expand=True, pady=pady)
@@ -396,8 +411,8 @@ class NavButton(tk.Frame):
             )
             self.label.configure(
                 background=COLORS["sidebar_active"],
-                foreground="#ffffff",
-                font=(FONT_FAMILY, 10, "bold"),
+                foreground=COLORS["sidebar_active_text"],
+                font=(FONT_FAMILY, self._label_size, "bold"),
             )
         else:
             self.configure(background=COLORS["sidebar"])
@@ -406,7 +421,7 @@ class NavButton(tk.Frame):
             self.label.configure(
                 background=COLORS["sidebar"],
                 foreground=COLORS["sidebar_text"],
-                font=(FONT_FAMILY, 10),
+                font=(FONT_FAMILY, self._label_size),
             )
 
 
